@@ -1,0 +1,88 @@
+import { Redirect, router } from 'expo-router';
+import { useState } from 'react';
+import { Switch, View } from 'react-native';
+import { useAuthAction } from '../use-auth-action';
+import { useAuth } from '../auth-context';
+import { AuthScreen, Button, Copy, Field, FieldError, FormFields, SelectField } from '../components/ui';
+import { DocumentUpload } from '../components/document-upload';
+import { LocationFields } from '../components/location-fields';
+import { PayoutFields } from '../components/payout-fields';
+import { validCountryCity, regionOptions } from '../locations';
+import { payoutErrors, type PayoutField } from '../payout-details';
+import { colors } from '../theme';
+import type { FormErrors } from '../validation';
+
+export function BusinessDetailsScreen() {
+  const { emailVerified, business, setBusiness, licenseFile, setLicenseFile, submitApplication } = useAuth();
+  const action = useAuthAction();
+  const [errors, setErrors] = useState<FormErrors>({});
+  if (!emailVerified) return <Redirect href="/auth/sign-up" />;
+  function update(key: keyof typeof business, value: string) {
+    setBusiness({ ...business, [key]: value, ...(key === 'country' ? { region: '', city: '' } : {}) });
+    setErrors(current => ({ ...current, [key]: undefined }));
+  }
+  function submit() {
+    const next: FormErrors = {};
+    for (const key of ['company', 'license', 'country', 'region', 'city'] as const) if (!business[key].trim()) next[key] = 'Please complete this field.';
+    if (!validCountryCity(business.country, business.city)) next.city = 'Choose a valid city for your country.';
+    const regions = regionOptions(business.country);
+    if (regions.length && !regions.some(option => option.value === business.region)) next.region = 'Choose a valid state or region.';
+    if (!licenseFile) next.file = 'Add your trade license document to continue.';
+    setErrors(next);
+    if (!Object.values(next).some(Boolean)) void action.run(submitApplication, () => router.replace('/auth/application-submitted'));
+  }
+  return <AuthScreen layout="business" title="Business details" onBack={() => router.replace('/auth/sign-up')}>
+    <FormFields>
+    <Field required editable={!action.busy} label="Company name" placeholder="Registered company name" autoCapitalize="words" value={business.company} onChangeText={v => update('company', v)} error={errors.company} maxLength={200} />
+    <Field required editable={!action.busy} label="Trade license number" placeholder="Enter license number" value={business.license} onChangeText={v => update('license', v)} error={errors.license} maxLength={150} />
+    <LocationFields value={business} disabled={action.busy} errors={errors} onChange={value => {
+      setBusiness({ ...business, country: value.country, region: value.region ?? '', city: value.city });
+      setErrors(e => ({ ...e, country: undefined, region: undefined, city: undefined }));
+    }} />
+    <Field editable={!action.busy} label="VAT number" placeholder="Enter VAT number" value={business.vat} onChangeText={v => update('vat', v)} maxLength={150} />
+    <DocumentUpload required disabled={action.busy} label="Upload trade license" value={licenseFile} onChange={file => { setLicenseFile(file); setErrors(e => ({ ...e, file: undefined })); }} error={errors.file} />
+    </FormFields>
+    <FieldError message={action.error} />
+    <Button label="Submit for approval" loading={action.busy} onPress={submit} />
+  </AuthScreen>;
+}
+
+export function IdentityScreen() {
+  const { emailVerified, documentType, setDocumentType, documentNumber, setDocumentNumber, identityFile, setIdentityFile, contact, skipPayout, setSkipPayout, payoutAccounts, addPayout, updatePayout, removePayout, submitApplication } = useAuth();
+  const action = useAuthAction();
+  const [paymentErrors, setPaymentErrors] = useState<Record<number, Partial<Record<PayoutField, string>>>>({});
+  const [errors, setErrors] = useState<FormErrors>({});
+  if (!emailVerified) return <Redirect href="/auth/sign-up" />;
+  function submit() {
+    const next = { type: documentType ? undefined : 'Choose your document type.', number: documentNumber.trim() ? undefined : 'Enter your ID or passport number.', file: identityFile ? undefined : 'Add your identity document to continue.' };
+    const payments = Object.fromEntries(payoutAccounts.map(account => [account.id, skipPayout ? {} : payoutErrors(account.details)]));
+    setPaymentErrors(payments);
+    setErrors(next);
+    if (Object.values(payments).some(value => Object.values(value).some(Boolean))) return;
+    if (!validCountryCity(contact.countryCode, contact.city)) { setErrors(e => ({ ...e, location: 'Return to Create account and choose your country and city.' })); return; }
+    if (!Object.values(next).some(Boolean)) void action.run(submitApplication, () => router.replace('/auth/application-submitted'));
+  }
+  return <AuthScreen layout="identity" title="Identity details" subtitle="Share your details for admin review." onBack={() => router.replace('/auth/sign-up')}>
+    <FormFields>
+    <SelectField required disabled={action.busy} label="Document type" placeholder="Passport or Emirates ID" value={documentType} options={['Emirates ID', 'Passport']} onChange={value => { if (value !== documentType) { setDocumentType(value); setDocumentNumber(''); setIdentityFile(null); } setErrors(e => ({ ...e, type: undefined, number: undefined, file: undefined })); }} error={errors.type} />
+    <Field required editable={!action.busy} label="Document number" placeholder="Enter your ID or passport number" value={documentNumber} onChangeText={value => { setDocumentNumber(value); setErrors(e => ({ ...e, number: undefined })); }} error={errors.number} maxLength={150} />
+    <DocumentUpload required disabled={action.busy} label="Upload identity document" value={identityFile} onChange={file => { setIdentityFile(file); setErrors(e => ({ ...e, file: undefined })); }} error={errors.file} />
+    <Copy weight="bold" style={{ fontSize: 18, marginTop: 8 }}>Payment details</Copy>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <Copy style={{ flex: 1 }}>Add payment details later</Copy>
+      <Switch accessibilityLabel="Add payment details later" value={skipPayout} disabled={action.busy} trackColor={{ true: colors.brand, false: colors.border }} onValueChange={value => { setSkipPayout(value); setPaymentErrors({}); }} />
+    </View>
+    {!skipPayout && <View style={{ gap: 24 }}>
+      {payoutAccounts.map((account, index) => <View key={account.id} style={{ gap: 12 }}>
+        {(payoutAccounts.length > 1 || index > 0) && <Copy weight="semibold">Payment account {index + 1}</Copy>}
+        <PayoutFields value={account.details} disabled={action.busy} errors={paymentErrors[account.id]} onChange={details => { updatePayout(account.id, details); setPaymentErrors(current => ({ ...current, [account.id]: {} })); }} />
+        {index > 0 && <Button variant="secondary" label={'Remove payment account ' + (index + 1)} disabled={action.busy} onPress={() => { removePayout(account.id); setPaymentErrors({}); }} />}
+      </View>)}
+      <Button variant="secondary" label="Add another payment method" disabled={action.busy} onPress={addPayout} />
+    </View>}
+    <FieldError message={errors.location} />
+    </FormFields>
+    <FieldError message={action.error} />
+    <Button label="Submit for approval" loading={action.busy} onPress={submit} />
+  </AuthScreen>;
+}
