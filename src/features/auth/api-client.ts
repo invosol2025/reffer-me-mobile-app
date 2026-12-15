@@ -2,13 +2,37 @@ export type Profile = { id: number; role: 'CUSTOMER' | 'FREELANCER' | 'ADMIN'; f
 export type Session = { accessToken: string; refreshToken?: string; profile: Profile; expiresIn: number };
 export type DraftCredential = { userId: number; draftToken: string; expiresAt: string };
 export type ResetCredential = { token: string; expiresAt: string };
-export type OtpReceipt = { resendAfterSeconds: number; expiresInSeconds: number; verified?: boolean };
+export type OtpReceipt = { resendAfterSeconds: number; expiresInSeconds: number; verified?: boolean; maskedEmail?: string };
 export type Submission = { userId: number; statusToken: string; expiresAt: string };
 
 export class ApiError extends Error {
   constructor(message: string, public status = 0, public code = 'NETWORK_ERROR') { super(message); }
 }
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+
+function responseErrorMessage(message: unknown, path: string, status: number, code: unknown): string {
+  const login = /^\/auth\/(?:mobile\/)?login$/.test(path);
+  if (login && (status === 401 || code === 'INVALID_CREDENTIALS' || code === 'INVALID_CREDENTIALS_OR_ACCOUNT_UNAVAILABLE')) return 'Incorrect email or password.';
+  // Missing backend routes contain HTTP methods and internal paths, not guidance for the user.
+  if (typeof message === 'string' && message.trim() && !/^Cannot\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\//i.test(message.trim())) return message;
+  return /^\/auth\/(?:mobile\/)?login$/.test(path)
+    ? 'We could not sign you in. Please try again shortly.'
+    : 'We could not complete this request. Please try again shortly.';
+}
+
+function unavailableMessage(path: string, method: string): string {
+  const route = path.split('?')[0];
+  if (/^\/auth\/(?:mobile\/)?login$/.test(route)) return 'Sign in is unavailable right now.';
+  if (/^\/auth\/(?:mobile\/)?logout$/.test(route)) return 'We could not sign you out.';
+  if (method !== 'GET') return 'We could not complete this action.';
+  if (/\/campaigns(?:\/|$)/.test(route)) return 'Campaigns could not be loaded.';
+  if (/\/leads(?:\/|$)/.test(route)) return 'Your leads could not be loaded.';
+  if (route === '/me/profile') return 'Your profile could not be loaded.';
+  if (/\/settings$/.test(route)) return 'Your preferences could not be loaded.';
+  if (/\/(?:wallet|withdrawals|earnings|payment-history|payout-accounts)$/.test(route)) return 'Your payment information could not be loaded.';
+  if (/\/notifications(?:\/|$)/.test(route)) return 'Notifications could not be loaded.';
+  return 'This information is unavailable right now.';
+}
 
 type Options = {
   baseUrl: string;
@@ -41,12 +65,12 @@ export function createAuthClient(options: Options) {
       const response = await fetcher(options.baseUrl + path, { ...init, headers, credentials: options.native ? 'omit' : 'include', signal: controller.signal });
       if (response.status === 204) return undefined as T;
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new ApiError(body?.error?.message ?? 'The request could not be completed. Please try again.', response.status, body?.error?.code);
-      if (!body || !('data' in body)) throw new ApiError('The API returned an unexpected response.', response.status, 'INVALID_RESPONSE');
+      if (!response.ok) throw new ApiError(responseErrorMessage(body?.error?.message, path, response.status, body?.error?.code), response.status, body?.error?.code);
+      if (!body || typeof body !== 'object' || !('data' in body)) throw new ApiError('We could not load this information. Please try again.', response.status, 'INVALID_RESPONSE');
       return body.data as T;
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw new ApiError(controller.signal.aborted ? 'The request timed out. Please try again.' : 'Cannot reach the server. Check your connection and try again.');
+      throw new ApiError(unavailableMessage(path, (init.method ?? 'GET').toUpperCase()), 0, controller.signal.aborted ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR');
     } finally { clearTimeout(timer); }
   }
   const json = (method: string, body?: unknown): RequestInit => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -87,10 +111,13 @@ export function createAuthClient(options: Options) {
     if (!used) throw new ApiError('Please sign in again.', 401, 'SESSION_EXPIRED');
     try { return await request<T>(path, init, used); }
     catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 401 || epoch !== generation) throw error;
-      const next = session?.accessToken !== used ? session : await refresh();
-      if (!next || epoch !== generation) throw new ApiError('Your session expired. Please sign in again.', 401, 'SESSION_EXPIRED');
-      return request<T>(path, init, next.accessToken);
+      const rejected = error instanceof ApiError && (error.status === 401 || error.status === 403 && error.code === 'ACCOUNT_IS_UNAVAILABLE');
+      if (!rejected || epoch !== generation || session?.accessToken !== used) throw error;
+      // A rejected API credential ends this login. Do not silently refresh it.
+      generation++;
+      publish(null);
+      if (options.native) await persist(null);
+      throw new ApiError('Please sign in again.', 401, 'SESSION_EXPIRED');
     }
   }
 
@@ -108,7 +135,7 @@ export function createAuthClient(options: Options) {
       return next;
     },
     async logout() {
-      // Refresh first if needed so the server can revoke the current family.
+      // Revoke the current family while this API credential is still accepted.
       try { if (session) await authenticated<void>(options.native ? '/auth/mobile/logout' : '/auth/logout', json('POST')); }
       catch (error) {
         // A browser cannot clear an httpOnly cookie locally. Keep the current

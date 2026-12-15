@@ -21,6 +21,29 @@ function fixture(fetcher, native = true, stored = null) {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+test('missing routes show readable feedback without internal HTTP methods or paths', async () => {
+  for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']) {
+    const { client } = fixture(async () => Response.json({ error: { code: 'NOT_FOUND', message: `Cannot ${method} /api/v1/auth/mobile/login` } }, { status: 404 }));
+    await assert.rejects(client.login(profile.email, 'Secret123!', 'freelancer'), error =>
+      error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND' &&
+      error.message === 'We could not sign you in. Please try again shortly.');
+  }
+});
+
+test('malformed error and success responses use readable fallback messages', async () => {
+  for (const response of [
+    () => new Response('<html>Cannot POST /api/v1/auth/mobile/login</html>', { status: 404 }),
+    () => Response.json({ error: { message: { path: '/api/v1/auth/mobile/login' } } }, { status: 400 }),
+  ]) {
+    const { client } = fixture(async () => response());
+    await assert.rejects(client.request('/example'), error => error.message === 'We could not complete this request. Please try again shortly.');
+  }
+  for (const body of [null, 'unexpected', {}]) {
+    const { client } = fixture(async () => Response.json(body));
+    await assert.rejects(client.request('/example'), error => error.code === 'INVALID_RESPONSE' && error.message === 'We could not load this information. Please try again.');
+  }
+});
+
 test('a startup refresh timeout preserves the saved login for a later retry', async () => {
   let attempts = 0;
   const { client, saves } = fixture(async (url, options) => {
@@ -49,27 +72,40 @@ test('native sign in sends normalized credentials and persists only the refresh 
   assert.deepEqual(client.current().profile, profile);
 });
 
-test('concurrent protected requests rotate refresh token once and retry with the new access token', async () => {
+test('rejected protected requests end the login without refreshing or retrying', async () => {
   let refreshCount = 0;
-  const { client, saves } = fixture(async (url, options) => {
+  const { client, saves } = fixture(async url => {
     if (url.endsWith('/login')) return ok(session());
-    if (url.endsWith('/refresh')) { refreshCount++; await tick(); return ok(session('new')); }
-    return options.headers.get('Authorization') === 'Bearer old' ? expired() : ok(profile);
+    if (url.endsWith('/refresh')) { refreshCount++; return ok(session('new')); }
+    return expired();
   });
   await client.login(profile.email, 'Secret123!', 'freelancer');
-  assert.deepEqual(await Promise.all([client.authenticated('/auth/me'), client.authenticated('/auth/me')]), [profile, profile]);
-  assert.equal(refreshCount, 1);
-  assert.deepEqual(saves, ['old-refresh-token', 'new-refresh-token']);
+  const changes = [];
+  client.subscribe(value => changes.push(value));
+  const results = await Promise.allSettled([client.authenticated('/auth/me'), client.authenticated('/auth/me')]);
+  assert.ok(results.every(result => result.status === 'rejected'));
+  assert.equal(refreshCount, 0);
+  assert.equal(client.current(), null);
+  assert.deepEqual(changes, [null]);
+  assert.deepEqual(saves, ['old-refresh-token', null]);
 });
 
-test('expired refresh clears stored credentials and does not loop', async () => {
+test('expired startup refresh clears stored credentials and does not loop', async () => {
   let count = 0;
-  const { client, saves } = fixture(async url => { count++; return url.endsWith('/login') ? ok(session()) : expired(); });
-  await client.login(profile.email, 'Secret123!', 'freelancer');
-  await assert.rejects(client.authenticated('/auth/me'), error => error instanceof ApiError && error.code === 'SESSION_EXPIRED');
-  assert.equal(count, 3);
+  const { client, saves } = fixture(async () => { count++; return expired(); }, true, 'expired-refresh-token');
+  assert.equal(await client.refresh(), null);
+  assert.equal(count, 1);
   assert.equal(client.current(), null);
-  assert.equal(saves.at(-1), null);
+  assert.deepEqual(saves, [null]);
+});
+
+test('account rejection ends login but a resource permission denial does not', async () => {
+  for (const code of ['ACCOUNT_IS_UNAVAILABLE', 'RESOURCE_FORBIDDEN']) {
+    const { client } = fixture(async url => url.endsWith('/login') ? ok(session()) : Response.json({ error: { code, message: 'Unavailable' } }, { status: 403 }));
+    await client.login(profile.email, 'Secret123!', 'freelancer');
+    await assert.rejects(client.authenticated('/protected'));
+    assert.equal(client.current() === null, code === 'ACCOUNT_IS_UNAVAILABLE');
+  }
 });
 
 test('late refresh response cannot restore a signed-out session or rewrite credentials', async () => {
@@ -154,4 +190,29 @@ test('native logout deletes local credentials even when the device is offline', 
   await client.logout();
   assert.equal(client.current(), null);
   assert.equal(saves.at(-1), null);
+});
+
+
+test('network failures describe the user task without server jargon or repeated retry instructions', async () => {
+  for (const [route, method, expected] of [
+    ['/auth/mobile/login','POST','Sign in is unavailable right now.'],
+    ['/freelancer/campaigns','GET','Campaigns could not be loaded.'],
+    ['/freelancer/leads?limit=100','GET','Your leads could not be loaded.'],
+    ['/me/profile','PATCH','We could not complete this action.'],
+  ]) {
+    const { client } = fixture(async () => { throw new TypeError('Failed to fetch'); });
+    await assert.rejects(client.request(route, {method}), e => e instanceof ApiError && e.code === 'NETWORK_ERROR' && e.message === expected && !/server|connection|try again/i.test(e.message));
+  }
+});
+
+
+test('wrong sign-in credentials show only incorrect email or password and preserve error metadata', async () => {
+  for (const native of [true, false]) {
+    const { client, saves } = fixture(async () => Response.json({error:{code:'INVALID_CREDENTIALS_OR_ACCOUNT_UNAVAILABLE',message:'Invalid credentials or account unavailable'}},{status:401}), native);
+    await assert.rejects(client.login('wrong@example.com','WrongPassword!','freelancer'), e => e instanceof ApiError && e.status === 401 && e.code === 'INVALID_CREDENTIALS_OR_ACCOUNT_UNAVAILABLE' && e.message === 'Incorrect email or password.');
+    assert.equal(client.current(),null);assert.deepEqual(saves,[]);
+  }
+  const pending='Your account is awaiting admin approval.';
+  const { client }=fixture(async()=>Response.json({error:{code:'ACCOUNT_PENDING_APPROVAL',message:pending}},{status:403}));
+  await assert.rejects(client.login('pending@example.com','ExamplePassword!','freelancer'), e=>e.message===pending && e.code==='ACCOUNT_PENDING_APPROVAL');
 });

@@ -45,3 +45,5 @@ Docs: https://docs.expo.dev/eas/index.md
 For this app's Figma synchronization, component reuse, simple prototypes and HCI final-project workflow, read `/home/viltco/.codex/skills/reffer-me-mobile-project/SKILL.md`. Wireframes must not be added to the Reffer Me production design page; use a separately agreed academic artifact when requested.
 
 The user requires the mobile auth UI to match the approved REFFER-ME Figma screens. Preserve the original copy, fonts, colors, assets, spacing, control sizes and popup layouts. Do not redesign the flow or add hero cards, preview badges, step trackers, extra notices, or account tabs outside the Welcome screen unless the user asks. Keep repeated UI in reusable components while retaining visual parity. Compare rendered screens against Figma before claiming completion.
+
+Signup and identity/business details must keep plain fields. Do not add grouping boxes or extra headings such as Account security, Contact details or Your location unless specifically requested. This preference was clarified on 2026-12-10. Keep the requested three-stage progress and OTP verification card.

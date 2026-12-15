@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { Modal, StyleSheet, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, screenLayout } from '../theme';
 import { Button, Copy } from './ui';
 
 type StatusProps = { title: string; message: string; action: string; onAction: () => void };
@@ -28,7 +28,7 @@ export function StatusDialog({ visible, onClose, ...props }: StatusProps & { vis
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#BFC2C0', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  screen: { flex: 1, backgroundColor: '#BFC2C0', alignItems: 'center', justifyContent: 'center', paddingHorizontal: screenLayout.horizontalPadding },
   panel: { backgroundColor: colors.surface, width: '100%', maxWidth: 324, borderRadius: 26, paddingTop: 28, paddingHorizontal: 22, paddingBottom: 22, gap: 12 },
   badge: { width: 64, height: 64, backgroundColor: colors.soft, borderRadius: 32, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   title: { fontSize: 22, lineHeight: 30, textAlign: 'center' }, message: { fontSize: 14, lineHeight: 19, textAlign: 'center' },

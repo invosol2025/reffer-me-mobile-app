@@ -1,6 +1,7 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { useAuthAction } from '../use-auth-action';
+import { useAuthNavigation } from '../use-auth-navigation';
 import { useAuth } from '../auth-context';
 import { AuthScreen, Button, Field, FieldError, FormFields } from '../components/ui';
 import { isEmail, validatePasswords, type FormErrors } from '../validation';
@@ -8,10 +9,11 @@ import { isEmail, validatePasswords, type FormErrors } from '../validation';
 export function ForgotPasswordScreen() {
   const { resetEmail, setResetEmail, sendResetOtp } = useAuth();
   const action = useAuthAction();
+  const navigate = useAuthNavigation();
   const [error, setError] = useState('');
   function submit() {
     if (!isEmail(resetEmail)) { setError('Enter a valid email address.'); return; }
-    void action.run(sendResetOtp, () => router.push({ pathname: '/auth/verify-email', params: { purpose: 'reset' } }));
+    void action.run(sendResetOtp, () => navigate({ pathname: '/auth/verify-email', params: { purpose: 'reset' } }));
   }
   return <AuthScreen layout="forgot" title="Forgot password?" subtitle="Enter your email to receive a reset code." backLabel="Back to sign in" onBack={() => router.replace('/auth/sign-in')}>
     <Field required editable={!action.busy} label="Email address" placeholder="Enter your email" value={resetEmail} onChangeText={value => { setResetEmail(value); setError(''); }} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" error={error || action.error} onSubmitEditing={submit} returnKeyType="go" />

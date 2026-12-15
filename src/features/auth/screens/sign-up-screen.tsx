@@ -1,6 +1,7 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { useAuthAction } from '../use-auth-action';
+import { useAuthNavigation } from '../use-auth-navigation';
 import { useAuth } from '../auth-context';
 import { AuthScreen, Button, Field, FieldError, FormFields } from '../components/ui';
 import { LocationFields } from '../components/location-fields';
@@ -11,6 +12,7 @@ import { isEmail, isPhone, validatePasswords, type FormErrors } from '../validat
 export default function SignUpScreen() {
   const { role, contact, setContact, startSignup, session } = useAuth();
   const action = useAuthAction();
+  const navigate = useAuthNavigation();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
@@ -30,12 +32,12 @@ export default function SignUpScreen() {
     };
     setErrors(next);
     if (Object.values(next).some(Boolean)) return;
-    void action.run(() => startSignup(password), verified => {
+    void action.run(() => startSignup(password), () => {
       setPassword(''); setConfirmation('');
-      router.push(verified ? role === 'customer' ? '/auth/business-details' : '/auth/identity' : '/auth/verify-email');
+      navigate(role === 'customer' ? '/auth/business-details' : '/auth/identity');
     });
   }
-  return <AuthScreen layout="sign-up" title="Your details" subtitle={role === 'customer' ? 'Enter your details to get started.' : 'Start your freelancer application.'}>
+  return <AuthScreen signupStep={1} layout="sign-up" title="Your details" subtitle={role === 'customer' ? 'Enter your details to get started.' : 'Start your freelancer application.'}>
     <FormFields>
     <Field required editable={!action.busy} label="Full name" placeholder="Enter full name" autoCapitalize="words" autoComplete="name" value={contact.name} onChangeText={v => update('name', v)} error={errors.name} maxLength={150} />
     <Field required editable={!action.busy} label="Email address" placeholder="Enter your email" keyboardType="email-address" autoComplete="email" value={contact.email} onChangeText={v => update('email', v)} error={errors.email} maxLength={254} />

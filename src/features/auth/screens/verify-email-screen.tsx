@@ -1,15 +1,15 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 import { useAuthAction } from '../use-auth-action';
 import { useAuth } from '../auth-context';
-import { AuthScreen, Button, TextAction } from '../components/ui';
-import { CodeInput } from '../components/code-input';
+import { AuthScreen } from '../components/ui';
+import { EmailVerificationForm } from '../components/email-verification-form';
+import { maskEmail } from '../mask-email';
 
 export default function VerifyEmailScreen() {
   const { purpose } = useLocalSearchParams<{ purpose?: string }>();
   const reset = purpose === 'reset';
-  const { contact, resetEmail, role, verifySignup, verifyReset, sendResetOtp, sendSignupOtp, resendAt } = useAuth();
+  const { contact, resetEmail, role, signupStarted, maskedSignupEmail, emailVerified, verifySignup, verifyReset, sendResetOtp, sendSignupOtp, submitApplication, resendAt } = useAuth();
   const email = reset ? resetEmail : contact.email;
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -24,18 +24,22 @@ export default function VerifyEmailScreen() {
   }, [resendAt]);
 
   function verify() {
-    if (code.length !== 6) { setError('Enter all 6 digits to continue.'); return; }
-    void action.run(() => reset ? verifyReset(code) : verifySignup(code), () => {
-      router.replace(reset ? '/auth/reset-password' : role === 'customer' ? '/auth/business-details' : '/auth/identity');
+    if ((reset || !emailVerified) && !/^\d{6}$/.test(code)) { setError('Enter all 6 digits to continue.'); return; }
+    void action.run(async () => {
+      if (reset) await verifyReset(code);
+      else { if (!emailVerified) await verifySignup(code); await submitApplication(); }
+    }, () => {
+      router.replace(reset ? '/auth/reset-password' : '/auth/application-submitted');
     });
   }
+  function resend() {
+    setError('');
+    void action.run(async () => { if (reset) await sendResetOtp(); else await sendSignupOtp(); }, () => setCode(''));
+  }
 
-  if (!email) return <Redirect href={reset ? '/auth/forgot-password' : '/auth/sign-up'} />;
-  return <AuthScreen layout="verification" title={reset ? 'Enter reset code' : 'Verification'} subtitle="Enter the 6-digit code sent to your email." onBack={() => router.replace(reset ? '/auth/forgot-password' : '/auth/sign-up')}>
-    <CodeInput value={code} onChange={value => { setCode(value); setError(''); }} disabled={action.busy} onSubmit={verify} error={error || action.error} />
-    <View style={{ gap: 16 }}>
-      <Button label={reset ? 'Verify code' : 'Continue'} loading={action.busy} onPress={verify} />
-      <TextAction disabled={remaining > 0 || action.busy} onPress={() => { setError(''); void action.run(async () => { if (reset) await sendResetOtp(); else await sendSignupOtp(); }, () => setCode('')); }}>{remaining > 0 ? 'Resend code (' + remaining + 's)' : 'Resend code'}</TextAction>
-    </View>
+  if (!email || (!reset && !signupStarted)) return <Redirect href={reset ? '/auth/forgot-password' : '/auth/sign-up'} />;
+  return <AuthScreen signupStep={reset ? undefined : 3} layout="verification" title={reset ? 'Enter reset code' : 'Verification'} onBack={() => router.replace(reset ? '/auth/forgot-password' : role === 'customer' ? '/auth/business-details' : '/auth/identity')}>
+    <EmailVerificationForm email={reset ? maskEmail(resetEmail) : maskedSignupEmail || maskEmail(contact.email)} code={code} onChange={value => { setCode(value); setError(''); }} onVerify={verify} onResend={resend}
+      onChangeEmail={() => router.replace(reset ? '/auth/forgot-password' : '/auth/sign-up')} remaining={remaining} verified={!reset && emailVerified} busy={action.busy} error={error || action.error} verifyLabel={reset ? 'Verify code' : undefined} />
   </AuthScreen>;
 }

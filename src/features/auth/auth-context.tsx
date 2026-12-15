@@ -36,10 +36,11 @@ function useAuthDraft() {
   const [licenseFile, setLicenseFile] = useState<Upload | null>(null);
   const [resetEmail, setResetEmail] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
+  const [signupStarted, setSignupStarted] = useState(false);
+  const [maskedSignupEmail, setMaskedSignupEmail] = useState('');
   const [resetVerified, setResetVerified] = useState(false);
   const [session, setSession] = useState<Session | null>(api.current());
   const [restoring, setRestoring] = useState(true);
-  const [restoreError, setRestoreError] = useState('');
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const draft = useRef<DraftCredential | null>(null);
@@ -49,13 +50,16 @@ function useAuthDraft() {
 
   useEffect(() => {
     const unsubscribe = api.subscribe(setSession);
-    void api.refresh({ timeoutMs: 8000 }).catch(() => setRestoreError('Your session could not be restored. Please sign in again.')).finally(() => setRestoring(false));
+    // Startup restoration is silent. A temporary outage must not discard the
+    // saved native login or show an error before the user attempts to sign in.
+    void api.refresh({ timeoutMs: 8000 }).catch(() => {}).finally(() => setRestoring(false));
     return unsubscribe;
   }, []);
 
   function credential() {
     if (!draft.current || Date.parse(draft.current.expiresAt) <= Date.now()) {
       setEmailVerified(false);
+      setSignupStarted(false);
       draft.current = null;
       throw new ApiError('Your application session expired. Return to Create account to continue.', 401, 'DRAFT_EXPIRED');
     }
@@ -68,6 +72,7 @@ function useAuthDraft() {
     const details = { fullName: contact.name.trim(), email: contact.email.trim().toLowerCase(), mobile: contact.mobile.replace(/[\s()-]/g, ''), whatsapp: contact.whatsapp.replace(/[\s()-]/g, '') || null, password,
       ...(role === 'freelancer' ? { countryCode: contact.countryCode, city: contact.city.trim() } : {}) };
     setEmailVerified(false);
+    setMaskedSignupEmail('');
     if (draft.current && Date.parse(draft.current.expiresAt) <= Date.now()) draft.current = null;
     if (draft.current) await api.request(`/auth/signup/${draft.current.userId}`, api.json('PATCH', details), draft.current.draftToken);
     else {
@@ -81,20 +86,23 @@ function useAuthDraft() {
       if (active !== epoch.current) throw new ApiError('Application cancelled. Please try again.');
       draft.current = created;
     }
-    return sendSignupOtp();
+    if (active !== epoch.current) throw new ApiError('Application cancelled. Please try again.');
+    setSignupStarted(true);
   }
   async function sendSignupOtp() {
     const current = credential();
     const result = await api.request<OtpReceipt>(`/auth/signup/${current.userId}/email-otp`, api.json('POST'), current.draftToken);
     if (draft.current !== current) throw new ApiError('Application cancelled. Please try again.');
     receipt(result);
+    setMaskedSignupEmail(result.maskedEmail ?? '');
     setEmailVerified(Boolean(result.verified));
     return Boolean(result.verified);
   }
   async function verifySignup(otp: string) {
     const current = credential();
-    await api.request(`/auth/signup/${current.userId}/verify-email`, api.json('POST', { otp }), current.draftToken);
+    const result = await api.request<{ verified: boolean }>(`/auth/signup/${current.userId}/verify-email`, api.json('POST', { otp }), current.draftToken);
     if (draft.current !== current) throw new ApiError('Application cancelled. Please try again.');
+    if (!result.verified) throw new ApiError('Your email could not be verified. Please try again.', 400, 'INVALID_SIGNUP_OTP');
     setEmailVerified(true);
   }
   async function sendResetOtp() {
@@ -113,7 +121,7 @@ function useAuthDraft() {
     await api.request('/auth/reset-password', api.json('POST', { token: reset.current.token, password }));
     reset.current = null; setResetVerified(false);
   }
-  async function submitApplication() {
+  async function saveApplicationDetails() {
     const current = credential();
     const file = role === 'customer' ? licenseFile : identityFile;
     if (!file) throw new ApiError('Choose your document to continue.');
@@ -126,7 +134,17 @@ function useAuthDraft() {
       ? { companyName: business.company.trim(), tradeLicenseNumber: business.license.trim(), city: business.city.trim(), emirateOrRegion: business.region.trim(), countryCode: business.country, ...(business.vat.trim() ? { vatNumber: business.vat.trim() } : {}), tradeLicenseFileIds: [uploaded.current.id] }
       : { identityDocumentType: documentType === 'Passport' ? 'PASSPORT' : 'EMIRATES_ID', nationalIdOrPassport: documentNumber.trim(), city: contact.city.trim(), countryCode: contact.countryCode, emiratesIdFileIds: [uploaded.current.id],
         ...paymentPayload(skipPayout, payoutAccounts.map(account => account.details)) };
-    const result = await api.request<Submission>(`/auth/signup/${current.userId}/submit`, api.json('POST', body), current.draftToken);
+    await api.request(`/auth/signup/${current.userId}`, api.json('PATCH', body), current.draftToken);
+    if (draft.current !== current) throw new ApiError('Application cancelled. Please try again.');
+  }
+  async function submitApplication() {
+    const current = credential();
+    let result: Submission;
+    try { result = await api.request<Submission>(`/auth/signup/${current.userId}/submit`, api.json('POST', {}), current.draftToken); }
+    catch (error) {
+      if (draft.current === current && error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') setEmailVerified(false);
+      throw error;
+    }
     if (draft.current !== current) throw new ApiError('Application cancelled. Please try again.');
     setSubmission(result);
     draft.current = null;
@@ -144,6 +162,7 @@ function useAuthDraft() {
     setIdentityFile(null);
     setLicenseFile(null);
     setEmailVerified(false);
+    setSignupStarted(false); setMaskedSignupEmail('');
     setResetEmail('');
     setResetVerified(false);
   }
@@ -160,8 +179,8 @@ function useAuthDraft() {
     identityFile, setIdentityFile, licenseFile, setLicenseFile,
     resetEmail, setResetEmail, emailVerified, setEmailVerified,
     resetVerified, setResetVerified, clearDraft,
-    session, restoring, restoreError, setRestoreError, submission, resendAt,
-    startSignup, sendSignupOtp, verifySignup, sendResetOtp, verifyReset, resetPassword, submitApplication,
+    session, restoring, submission, resendAt,
+    signupStarted, maskedSignupEmail, startSignup, saveApplicationDetails, sendSignupOtp, verifySignup, sendResetOtp, verifyReset, resetPassword, submitApplication,
   };
 }
 

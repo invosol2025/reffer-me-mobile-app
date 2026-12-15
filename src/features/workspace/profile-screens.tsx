@@ -1,15 +1,15 @@
 import { City } from 'country-state-city';
 import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
-import { api } from '../auth/api';
 import { PayoutFields } from '../auth/components/payout-fields';
+import { PhoneField } from '../auth/components/phone-field';
+import { isPhone, type FormErrors } from '../auth/validation';
 import { Button, Copy, Field, FieldError } from '../auth/components/ui';
 import { colors } from '../auth/theme';
 import { emptyPayout, normalizedPayout, payoutErrors, type PayoutAccount, type PayoutDetails } from '../auth/payout-details';
-import { Card, Dialog, Empty, Muted, RequestError, Section, Skeleton, Success, Tag, TextLink, Workspace, s } from './components';
+import { AddAction, Card, Dialog, Glyph, Empty, Muted, RequestError, Section, Skeleton, Success, Tag, TextLink, Workspace, s } from './components';
 import { command, useCommand, useResource } from './data';
 import { initials, type Profile, type Reference, type Role } from './domain';
 
@@ -44,10 +44,10 @@ export function SettingsScreen() {
   return <Workspace role="freelancer" title="Settings" active="settings">
     <RequestError message={preferences.error || reference.error || profile.error || accounts.error || action.error} onRetry={() => { void preferences.reload(); void reference.reload(); void accounts.reload(); }} />
     {preferences.loading && !preferences.data ? <Skeleton /> : <>
-      <Section title="Preferred industries" compact><View style={s.tags}>{reference.data?.categories.map(c => <Tag key={c.code} label={c.label} selected={Boolean(preferences.data?.preferredCategories.includes(c.code))} onPress={() => toggle('preferredCategories', c.code)} />)}</View></Section>
-      <Section title="Preferred cities" compact><View style={s.tags}>{cities.map(city => <Tag key={city} label={city} selected={Boolean(preferences.data?.preferredCities.includes(city))} onPress={() => toggle('preferredCities', city)} />)}</View>{!cities.length && <Muted>Set your country in your account to choose cities.</Muted>}</Section>
-      <Section title="Payment methods" action={<TextLink onPress={() => { setEditingSlot(undefined); setPayout(emptyPayout(profile.data?.fullName)); paymentAction.setError(''); setPaymentOpen(true); }}>＋</TextLink>}>
-        {accounts.data?.map(a => <Card key={a.id} onPress={() => { setEditingSlot(a.id); setPayout(a.details); paymentAction.setError(''); setPaymentOpen(true); }}><Copy weight="bold">{a.details.bankName || a.details.walletProvider || 'Bank account'} · {(a.details.iban || a.details.accountNumber || a.details.walletNumber || '').slice(-4)}</Copy><Muted>Saved payment method</Muted></Card>)}
+      <Section title="Preferred industries"><View style={s.tags}>{reference.data?.categories.map(c => <Tag key={c.code} label={c.label} selected={Boolean(preferences.data?.preferredCategories.includes(c.code))} onPress={() => toggle('preferredCategories', c.code)} />)}</View></Section>
+      <Section title="Preferred cities"><View style={s.tags}>{cities.map(city => <Tag key={city} label={city} selected={Boolean(preferences.data?.preferredCities.includes(city))} onPress={() => toggle('preferredCities', city)} />)}</View>{!cities.length && <Muted>Set your country in your account to choose cities.</Muted>}</Section>
+      <Section title="Payment methods" action={<AddAction accessibilityLabel="Add payment method" onPress={() => { setEditingSlot(undefined); setPayout(emptyPayout(profile.data?.fullName)); paymentAction.setError(''); setPaymentOpen(true); }} />}>
+        {accounts.data?.map(a => <Card key={a.id} onPress={() => { setEditingSlot(a.id); setPayout(a.details); paymentAction.setError(''); setPaymentOpen(true); }}><View style={s.row}><Glyph name="wallet" size={22} /><View style={{ flex: 1, gap: 4 }}><Copy weight="bold" style={{ fontSize: 14, lineHeight: 20 }}>{a.details.bankName || a.details.walletProvider || 'Bank account'}</Copy><Muted>Ending in {(a.details.iban || a.details.accountNumber || a.details.walletNumber || '').slice(-4)}</Muted></View><Copy tone="muted" style={{ fontSize: 12 }}>Edit</Copy></View></Card>)}
         {!accounts.data?.length && <Empty title="No payment methods yet." />}
       </Section>
     </>}
@@ -66,27 +66,36 @@ export function ProfileScreen({ role }: { role: Role }) {
   const resource = useResource<Profile>('/me/profile');
   const action = useCommand();
   const [name, setName] = useState<string>();
+  const [mobile, setMobile] = useState<string>();
+  const [errors, setErrors] = useState<FormErrors>({});
   const [notifications, setNotifications] = useState<boolean>();
   const [saved, setSaved] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photo, setPhoto] = useState<string>();
   const p = resource.data;
+  const busy = action.busy;
+  const normalizedMobile = (mobile ?? p?.mobile ?? '').replace(/[\s()-]/g, '');
+  const dirty = Boolean(p && ((name ?? p.fullName).trim() !== p.fullName.trim() || normalizedMobile !== p.mobile.replace(/[\s()-]/g, '') || (notifications ?? p.emailNotifications ?? true) !== (p.emailNotifications ?? true)));
   function save() {
-    const fullName = (name ?? p?.fullName ?? '').trim();
-    if (!fullName) { action.setError('Enter your full name.'); return; }
-    void action.run(() => command<Profile>('/me/profile', 'PATCH', { fullName, emailNotifications: notifications ?? p?.emailNotifications ?? true }), value => { resource.setData(value); setSaved(true); });
+    if (!p || busy || !dirty) return;
+    action.setError('');
+    const fullName = (name ?? p.fullName).trim();
+    const next = { name: fullName ? undefined : 'Enter your full name.', mobile: isPhone(normalizedMobile) ? undefined : 'Enter a valid mobile number including the country code.' };
+    setErrors(next);
+    if (Object.values(next).some(Boolean)) return;
+    void action.run(() => command<Profile>('/me/profile', 'PATCH', { fullName, mobile: normalizedMobile, emailNotifications: notifications ?? p.emailNotifications ?? true }), value => { resource.setData(value); setSaved(true); });
   }
-  return <Workspace role={role} title={role === 'customer' ? 'Your profile' : 'Profile'} active={role === 'customer' ? 'overview' : 'settings'} action={role === 'freelancer' ? <TextLink onPress={save}>{action.busy ? 'Saving…' : 'Save'}</TextLink> : undefined} footer={role === 'customer' && <Button label="Save profile" compact variant="brand" loading={action.busy} onPress={save} />}>
+  return <Workspace role={role} title={role === 'customer' ? 'Your profile' : 'Profile'} active={role === 'customer' ? 'overview' : 'settings'} footerDivider={false} footer={<Button label="Save changes" compact variant="primary" disabled={!p || !dirty || busy} loading={action.busy} onPress={save} />}>
     <RequestError message={resource.error || action.error} onRetry={() => { void resource.reload(); }} />
     {!p ? <Skeleton /> : <>
       <Pressable accessibilityRole="button" accessibilityLabel="Update profile photo" onPress={() => setPhotoOpen(true)} style={{ width: 88, height: 88, borderRadius: 44, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft, overflow: 'hidden' }}>{photo ? <Image source={{ uri: photo }} style={{ width: 88, height: 88 }} contentFit="cover" /> : <Copy weight="bold" style={{ fontSize: 28 }}>{initials(name ?? p.fullName)}</Copy>}</Pressable>
       {role === 'customer' && <View style={{ alignItems: 'center', gap: 4 }}><Copy weight="bold">{p.fullName}</Copy><Muted>{p.companyName} · Customer</Muted></View>}
-      <Field label="Full name" value={name ?? p.fullName} onChangeText={setName} />
+      <Field required label="Full name" value={name ?? p.fullName} editable={!busy} maxLength={200} error={errors.name} onChangeText={value => { setName(value); setErrors(e => ({ ...e, name: undefined })); }} />
       <Field label={role === 'customer' ? 'Email' : 'Email address'} value={p.email} editable={false} />
-      {role === 'customer' ? <><Field label="Company" value={p.companyName ?? ''} editable={false} /><Card><View style={s.row}><Copy weight="semibold">Email notifications</Copy><Switch accessibilityLabel="Email notifications" value={notifications ?? p.emailNotifications ?? true} onValueChange={setNotifications} trackColor={{ true: colors.brand }} /></View><Muted>Receive updates about campaigns and new introductions.</Muted></Card></> : <><Field label="Mobile number" value={p.mobile} editable={false} /><Field label="City" value={p.city ?? ''} editable={false} /></>}
-      <Button label="Sign out" compact variant="secondary" loading={action.busy} onPress={() => { void action.run(() => api.logout(), () => router.replace('/')); }} />
+      <PhoneField required label="Mobile number" value={mobile ?? p.mobile} error={errors.mobile} disabled={busy} onChange={value => { setMobile(value); setErrors(e => ({ ...e, mobile: undefined })); }} />
+      {role === 'customer' ? <><Field label="Company" value={p.companyName ?? ''} editable={false} /><Card><View style={s.row}><Copy weight="semibold">Email notifications</Copy><Switch accessibilityLabel="Email notifications" value={notifications ?? p.emailNotifications ?? true} disabled={busy} onValueChange={setNotifications} trackColor={{ true: colors.brand }} /></View><Muted>Receive updates about campaigns and new introductions.</Muted></Card></> : <><Field label="City" value={p.city ?? ''} editable={false} /></>}
     </>}
     <Dialog visible={photoOpen} title="Update photo" onClose={() => setPhotoOpen(false)}><Muted>Choose a profile photo from your device.</Muted><TextLink onPress={() => { void action.run(async () => { const result = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true }); if (!result.canceled && result.assets[0]) { setPhoto(result.assets[0].uri); } }); }}>Choose a JPG or PNG</TextLink><Muted>Photo preview is available on this screen. Account photo syncing is not available yet.</Muted><FieldError message={action.error} /></Dialog>
-    <Success visible={saved} title={role === 'customer' ? 'Profile saved' : 'Profile saved'} message="Your profile details have been updated." onClose={() => setSaved(false)} />
+    <Success visible={saved} title="Profile saved" message="Your profile details have been updated." onClose={() => setSaved(false)} />
   </Workspace>;
 }

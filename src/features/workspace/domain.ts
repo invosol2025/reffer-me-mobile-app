@@ -7,6 +7,10 @@ export const stages: { value: Stage; label: string }[] = [
 ];
 export const stageLabel = (stage: string) => stages.find(s => s.value === stage)?.label ?? label(stage);
 export const label = (value?: string | null) => (value ?? '').replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+export function activityLabel(event: string) {
+  const names: Record<string, string> = { INTRODUCED: 'Introduction submitted', STAGE_CHANGED: 'Status updated', FOLLOW_UP: 'Follow-up added', REWARD_APPROVED: 'Reward approved' };
+  return names[event] ?? event.toLowerCase().replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase());
+}
 export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase();
 export const money = (value?: string | number | null, currency = 'AED', decimals = false) => `${currency} ${Number(value ?? 0).toLocaleString('en-AE', { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const compactMoney = (value?: string | number | null, currency = 'AED') => `${currency} ${new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(value ?? 0))}`;

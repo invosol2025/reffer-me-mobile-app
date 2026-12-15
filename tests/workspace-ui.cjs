@@ -93,7 +93,8 @@ async function main() {
         await page.locator('body').evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => Array.from(document.images).every(img => img.complete && img.naturalWidth > 0));
         assert((await page.getByRole('heading', {name: heading, exact: true}).evaluate(el => getComputedStyle(el).fontFamily)).includes('Manrope'), `Wrong font on ${path}`);
-        if (role === 'CUSTOMER') { await page.getByRole('button', {name:'Open profile',exact:true}).waitFor(); }
+        await page.getByRole('button', {name:'Open profile menu',exact:true}).waitFor();
+        assert.equal(await page.getByRole('button', {name:'Open profile menu',exact:true}).count(), 1, `Duplicate profile menu on ${path}`);
         if (capture) { const file = `${path.replace(/[/?]/g, '-').replace(/^-/, '')}.png`; await page.screenshot({ path: resolve(output, file) }); captures.push(file); }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Overflow on ${path}`);
       }
@@ -124,8 +125,9 @@ async function main() {
         await page.screenshot({ path: resolve(output, 'freelancer-lead-submitted.png') });
         assert(writes.find(w => w.path === '/freelancer/leads' && w.method === 'POST').key);
         await screen('/freelancer/leads', 'My leads');
-        await page.getByRole('button', { name: 'Status: All statuses', exact: true }).click();
+        await page.getByRole('button', { name: 'Filters', exact: true }).click();
         await page.getByRole('radio', { name: 'Verified', exact: true }).click();
+        await page.getByRole('button', { name: 'Show results', exact: true }).click();
         await page.getByRole('button', { name: 'View Sara Ali', exact: true }).waitFor();
         assert.equal(await page.getByRole('button', { name: 'View Amina Khan', exact: true }).count(), 0);
         await screen('/freelancer/leads/1', 'Lead details');
@@ -142,9 +144,12 @@ async function main() {
         await page.getByRole('checkbox', { name: 'Technology', exact: true }).click();
         await page.getByRole('checkbox', { name: 'Technology', exact: true, checked: true }).waitFor();
         await screen('/freelancer/profile', 'Profile');
+        assert.equal(await page.getByRole('button', { name: 'Save changes', exact: true }).isDisabled(), true);
         await page.getByRole('textbox', { name: 'Full name', exact: true }).fill('Muneeb Test');
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.getByRole('textbox', { name: 'Mobile number', exact: true }).fill('501234567');
+        await page.getByRole('button', { name: 'Save changes', exact: true }).click();
         await page.getByRole('heading', { name: 'Profile saved', exact: true }).waitFor();
+        assert.equal(writes.filter(w => w.path === '/me/profile' && w.method === 'PATCH').at(-1).body.mobile, '+971501234567');
         await screen('/freelancer/rewards/1', 'Reward statement');
         failCampaigns = true;
         await screen('/freelancer/discover', 'Hello, Muneeb', false);

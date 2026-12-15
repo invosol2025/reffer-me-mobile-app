@@ -1,17 +1,19 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth-context';
+import { useAuthNavigation } from '../use-auth-navigation';
 import { AccountRoleCard } from '../components/account-role-card';
 import { WelcomeVideoBackground } from '../components/welcome-video-background';
 import { Brand, Button, Copy, TextAction } from '../components/ui';
-import { colors, spacing } from '../theme';
+import { colors, spacing, screenLayout } from '../theme';
 
 /** The original café-photo layout is preserved in welcome-screen-classic.tsx. */
 export default function WelcomeScreen() {
   const { role, chooseRole, session } = useAuth();
   const insets = useSafeAreaInsets();
+  const navigate = useAuthNavigation();
   if (session) return <Redirect href="/account" />;
 
   return <View style={styles.screen}>
@@ -27,7 +29,7 @@ export default function WelcomeScreen() {
             <AccountRoleCard role="freelancer" selected={role === 'freelancer'} onSelect={chooseRole} />
             <AccountRoleCard role="customer" selected={role === 'customer'} onSelect={chooseRole} />
           </View>
-          <View style={styles.actions}><Button label="Log in" variant="primary" icon="arrow-right" onPress={() => router.push('/auth/sign-in')} /><View style={styles.signup}><Copy tone="surface">New here?</Copy><TextAction tone="surface" onPress={() => router.push('/auth/sign-up')}>Create account</TextAction></View></View>
+          <View style={styles.actions}><Button label="Log in" variant="primary" icon="arrow-right" onPress={() => navigate('/auth/sign-in')} /><View style={styles.signup}><Copy tone="surface">New here?</Copy><TextAction tone="surface" onPress={() => navigate('/auth/sign-up')}>Create account</TextAction></View></View>
         </View>
       </View>
     </ScrollView>
@@ -35,7 +37,7 @@ export default function WelcomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.dark }, scroll: { flexGrow: 1, paddingHorizontal: spacing.xl }, shell: { width: '100%', maxWidth: 432, flexGrow: 1, alignSelf: 'center' },
+  screen: { flex: 1, backgroundColor: colors.dark }, scroll: { flexGrow: 1, paddingHorizontal: screenLayout.horizontalPadding }, shell: { width: '100%', maxWidth: 432, flexGrow: 1, alignSelf: 'center' },
   brand: { alignItems: 'flex-start', paddingTop: spacing.lg }, hero: { flexGrow: 1, paddingTop: spacing.xxl, paddingBottom: spacing.xxl, gap: spacing.xxl },
   heading: { alignItems: 'flex-start', gap: spacing.sm }, title: { fontSize: 34, lineHeight: 44, letterSpacing: -1, color: colors.surface }, tagline: { fontSize: 16, lineHeight: 24, color: colors.soft },
   form: { gap: spacing.md }, options: { gap: spacing.md }, actions: { gap: spacing.lg, paddingTop: spacing.sm }, signup: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, rowGap: spacing.xs, minHeight: 32 },

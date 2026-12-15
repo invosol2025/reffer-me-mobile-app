@@ -52,6 +52,7 @@
     "typecheck": "tsc --noEmit",
     "test:auth": "node tests/auth-api.test.cjs",
     "test:auth-parity": "node tests/auth-field-parity.test.cjs",
+    "test:signup": "node tests/signup-progress-ui.cjs",
     "android:emulator": "bash ./scripts/android-emulator.sh"
   },
   "private": true,

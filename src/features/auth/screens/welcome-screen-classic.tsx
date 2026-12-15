@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth-context';
+import { useAuthNavigation } from '../use-auth-navigation';
 import { AccountSwitch, Button, Copy, TextAction } from '../components/ui';
 import { colors } from '../theme';
 
@@ -11,6 +12,7 @@ export default function ClassicWelcomeScreen() {
   const { role, chooseRole, session } = useAuth();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const navigate = useAuthNavigation();
   if (session) return <Redirect href="/account" />;
 
   return <View style={styles.screen}>
@@ -23,8 +25,8 @@ export default function ClassicWelcomeScreen() {
           <Copy weight="medium" tone="muted" style={styles.subtitle}>Select your account type to continue.</Copy>
           <AccountSwitch value={role} onChange={chooseRole} />
           <View style={styles.actions}>
-            <Button label="Log in" onPress={() => router.push('/auth/sign-in')} />
-            <TextAction onPress={() => router.push('/auth/sign-up')}>Create account</TextAction>
+            <Button label="Log in" onPress={() => navigate('/auth/sign-in')} />
+            <TextAction onPress={() => navigate('/auth/sign-up')}>Create account</TextAction>
           </View>
         </View>
       </ScrollView>
