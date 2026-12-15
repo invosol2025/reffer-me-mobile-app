@@ -109,6 +109,12 @@ npx expo export --platform ios --platform android --output-dir /tmp/reffer-mobil
 The browser verifier uses the adjacent web project's existing Playwright installation and an installed Google Chrome browser. Start Expo on port 8081 first (or set `MOBILE_TEST_URL`). It intercepts API requests with isolated fixtures, checks mutations/validation and mobile overflow, and writes screenshots/results to `/tmp/reffer-mobile-verification`. It never writes to the real local database. Native bundle export verifies compilation; camera/file pickers, OS sharing, safe areas and keyboard behavior still need testing on physical Android/iOS devices.
 
 
+## Customer campaign screen verification
+
+Campaign list, Active/Draft/empty states, details, paused state, campaign lead status filtering and pause/delete dialogs follow the approved customer frames. Campaign presentation is isolated in `src/features/workspace/customer-campaign-screens.tsx` and `customer-campaign-components.tsx`; creation and checkout retain their existing implementation.
+
+Start Expo web on port 8081, then run `node tests/customer-campaigns-ui.cjs` with Playwright available. If Playwright lives outside this app, set `PLAYWRIGHT_MODULE` to its module directory. The verifier intercepts every API request and checks cancellation, error recovery, status versions, whole-card navigation, draft routing and 320px overflow. Screenshots are saved in `/tmp/reffer-customer-campaigns` (override with `MOBILE_TEST_OUTPUT`). Native safe areas, VoiceOver/TalkBack and touch interactions still need device verification.
+
 ## Startup timing
 
 The root mounts authentication and font loading together. The native splash hides when the first JavaScript view lays out; the Figma logo animation runs above the navigator while initialization proceeds. The animation has a three-second fallback for missing native callbacks, and session restoration uses an eight-second network timeout. A temporary connection failure preserves the stored native refresh token for a later retry. The first Expo Go launch can still take longer while Metro compiles and transfers the JavaScript bundle; the app cannot hide Expo Go’s native loader before its JavaScript runs.

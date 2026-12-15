@@ -141,8 +141,8 @@ export function AccountSwitch({ value, onChange }: { value: AccountRole; onChang
 }
 
 export type SelectOption = { value: string; label: string; icon?: ReactNode };
-export function SelectField({ label, value, options, onChange, error, placeholder = 'Select an option', valueTone = 'fieldInk', disabled = false, searchable = false, hideLabel = false, displayValue, embedded = false, showSelectedIcon = true, required = false }: {
-  disabled?: boolean; label: string; value: string; options: (string | SelectOption)[]; onChange: (value: string) => void; error?: string; placeholder?: string; valueTone?: 'fieldInk' | 'placeholder'; searchable?: boolean; hideLabel?: boolean; displayValue?: string; embedded?: boolean; showSelectedIcon?: boolean; required?: boolean;
+export function SelectField({ label, value, options, onChange, error, placeholder = 'Select an option', valueTone = 'fieldInk', disabled = false, searchable = false, hideLabel = false, displayValue, embedded = false, showSelectedIcon = true, required = false, compact = false }: {
+  compact?: boolean; disabled?: boolean; label: string; value: string; options: (string | SelectOption)[]; onChange: (value: string) => void; error?: string; placeholder?: string; valueTone?: 'fieldInk' | 'placeholder'; searchable?: boolean; hideLabel?: boolean; displayValue?: string; embedded?: boolean; showSelectedIcon?: boolean; required?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -151,9 +151,9 @@ export function SelectField({ label, value, options, onChange, error, placeholde
   const filtered = choices.filter(option => `${option.label} ${option.value}`.toLowerCase().includes(search.trim().toLowerCase()));
   return <View style={styles.field}>
     {!hideLabel && <FieldLabel label={label} required={required} />}
-    <Pressable accessibilityRole="button" accessibilityLabel={label + ': ' + (selected?.label || value || placeholder)} aria-required={required || undefined} disabled={disabled} accessibilityState={{ disabled }} onPress={() => { setSearch(''); setOpen(true); }} style={[styles.inputWrap, styles.select, embedded && styles.embeddedInput, embedded && { paddingLeft: 10, paddingRight: 6 }, error && styles.invalid]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label + ': ' + (selected?.label || value || placeholder)} aria-required={required || undefined} disabled={disabled} accessibilityState={{ disabled }} onPress={() => { setSearch(''); setOpen(true); }} style={[styles.inputWrap, styles.select, compact && { height: 48, borderColor: colors.soft, paddingHorizontal: 12 }, embedded && styles.embeddedInput, embedded && { paddingLeft: 10, paddingRight: 6 }, error && styles.invalid]}>
       {showSelectedIcon && selected?.icon && <View style={{ marginRight: embedded ? 4 : 6 }}>{selected.icon}</View>}
-      <Copy numberOfLines={1} style={{ ...(embedded ? { flexShrink: 1 } : { flex: 1 }), fontSize: 16, lineHeight: 24, color: value ? colors[valueTone] : colors.placeholder }}>{displayValue ?? selected?.label ?? (value || placeholder)}</Copy>
+      <Copy numberOfLines={1} style={{ ...(embedded ? { flexShrink: 1 } : { flex: 1 }), fontSize: compact ? 13 : 16, lineHeight: compact ? 18 : 24, fontFamily: compact ? fonts.bold : fonts.regular, color: compact ? colors.ink : value ? colors[valueTone] : colors.placeholder }}>{displayValue ?? selected?.label ?? (value || placeholder)}</Copy>
       <View testID="dropdown-chevron" style={{ marginLeft: embedded ? 4 : 8 }}><Icon name="chevron-down" size={20} color={colors.placeholder} /></View>
     </Pressable>
     <FieldError message={error} />

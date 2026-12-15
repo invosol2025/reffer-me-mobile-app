@@ -1,9 +1,9 @@
 export type Role = 'freelancer' | 'customer';
-export type Stage = 'SUBMITTED' | 'VERIFIED' | 'IN_PROCESS' | 'CLOSED' | 'LEAD_COMMISSION_ADDED_IN_WALLET';
+export type Stage = 'NEW' | 'QUALIFIED' | 'PROPOSITION' | 'WON' | 'LOST';
 export const stages: { value: Stage; label: string }[] = [
-  { value: 'SUBMITTED', label: 'Submitted' }, { value: 'VERIFIED', label: 'Verified' },
-  { value: 'IN_PROCESS', label: 'In process' }, { value: 'CLOSED', label: 'Closed' },
-  { value: 'LEAD_COMMISSION_ADDED_IN_WALLET', label: 'Wallet credited' },
+  { value: 'NEW', label: 'Submitted' }, { value: 'QUALIFIED', label: 'Verified' },
+  { value: 'PROPOSITION', label: 'In process' }, { value: 'WON', label: 'Closed' },
+  { value: 'LOST', label: 'Lost' },
 ];
 export const stageLabel = (stage: string) => stages.find(s => s.value === stage)?.label ?? label(stage);
 export const label = (value?: string | null) => (value ?? '').replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -28,7 +28,7 @@ export type Campaign = {
 };
 export const reward = (c: Campaign) => c.rewardKind === 'PERCENTAGE' ? `${c.percentageRate}%` : money(c.fixedAmount, c.currency);
 export type Activity = { id: number; eventType: string; note?: string | null; createdAt: string; followUpAt?: string; details?: Record<string, unknown> };
-export type Reward = { id: number; amount: string; currency: string; status: string; walletCreditedAt?: string; statementReference?: string; campaignName?: string; freelancerName?: string; leadName?: string; createdAt?: string; events?: Activity[]; leadId?: number };
+export type Reward = { id: number; version: number; amount: string; currency: string; status: string; walletCreditedAt?: string; statementReference?: string; campaignName?: string; freelancerName?: string; leadName?: string; createdAt?: string; events?: Activity[]; leadId?: number };
 export type Lead = {
   id: number; fullName: string; email?: string | null; phone: string; whatsapp?: string; address?: string; companyName?: string;
   campaignId: number; campaignName?: string; freelancerName?: string; stage: Stage; introductionNotes?: string;
