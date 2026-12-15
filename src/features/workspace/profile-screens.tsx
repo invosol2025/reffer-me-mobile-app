@@ -96,6 +96,6 @@ export function ProfileScreen({ role }: { role: Role }) {
       {role === 'customer' ? <><Field label="Company" value={p.companyName ?? ''} editable={false} /><Card><View style={s.row}><Copy weight="semibold">Email notifications</Copy><Switch accessibilityLabel="Email notifications" value={notifications ?? p.emailNotifications ?? true} disabled={busy} onValueChange={setNotifications} trackColor={{ true: colors.brand }} /></View><Muted>Receive updates about campaigns and new introductions.</Muted></Card></> : <><Field label="City" value={p.city ?? ''} editable={false} /></>}
     </>}
     <Dialog visible={photoOpen} title="Update photo" onClose={() => setPhotoOpen(false)}><Muted>Choose a profile photo from your device.</Muted><TextLink onPress={() => { void action.run(async () => { const result = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true }); if (!result.canceled && result.assets[0]) { setPhoto(result.assets[0].uri); } }); }}>Choose a JPG or PNG</TextLink><Muted>Photo preview is available on this screen. Account photo syncing is not available yet.</Muted><FieldError message={action.error} /></Dialog>
-    <Success visible={saved} title="Profile saved" message="Your profile details have been updated." onClose={() => setSaved(false)} />
+    <Success customer={role === 'customer'} visible={saved} title="Profile saved" message="Your profile details have been updated." action={role === 'customer' ? 'Back to profile' : 'Done'} onClose={() => setSaved(false)} />
   </Workspace>;
 }

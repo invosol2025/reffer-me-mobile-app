@@ -53,7 +53,7 @@ const base = (process.env.MOBILE_TEST_URL || 'http://localhost:8081').replace(/\
    await save.click();
    await page.getByRole('heading',{name:'Profile saved',exact:true}).waitFor();
    assert.equal(writes.length,1); assert.equal(writes[0].mobile,'+971501234567');
-   await page.getByRole('button',{name:'Done',exact:true}).click();
+   await page.getByRole('button',{name:role==='CUSTOMER'?'Back to profile':'Done',exact:true}).click();
    assert.equal(await save.isDisabled(),true);
    await page.getByRole('textbox',{name:'Mobile number',exact:true}).fill('1');
    await save.click();

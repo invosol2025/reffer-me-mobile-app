@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="192" height="192" viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Subtle banner glow" opacity="0.5" filter="url(#filter0_f_0_132)">
+<circle cx="96" cy="96" r="74" fill="url(#paint0_radial_0_132)"/>
+</g>
+<defs>
+<filter id="filter0_f_0_132" x="0" y="0" width="192" height="192" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="11" result="effect1_foregroundBlur_0_132"/>
+</filter>
+<radialGradient id="paint0_radial_0_132" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(96 96) scale(148)">
+<stop stop-color="#D9F26B" stop-opacity="0.24"/>
+<stop offset="1" stop-color="#D9F26B" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>
