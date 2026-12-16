@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Icon } from '../auth/components/icon';
@@ -24,6 +25,7 @@ export function FilterChoices({ label, options, value, onChange, rows = false }:
   })}</View>;
 }
 export function LeadFilters({ stage, campaign, campaigns, onApply, initiallyOpen = false, onClose, loading = false, error, onRetry }: { stage: string; campaign: string; campaigns: FilterOption[]; onApply: (stage: string, campaign: string) => void; initiallyOpen?: boolean; onClose?: () => void; loading?: boolean; error?: string; onRetry?: () => void }) {
+  const t = useCopy();
   const [open, setOpen] = useState(initiallyOpen);
   const [sessionKey, setSessionKey] = useState(0);
   const { height } = useWindowDimensions();
@@ -35,15 +37,15 @@ export function LeadFilters({ stage, campaign, campaigns, onApply, initiallyOpen
   const count = Number(Boolean(stage)) + Number(Boolean(campaign));
   function close() { setOpen(false); onClose?.(); }
   return <>
-    <View style={styles.header}><Copy accessibilityRole="header" weight="bold" style={styles.heading}>Your submitted leads</Copy><Pressable accessibilityRole="button" accessibilityLabel="Filters" accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => { setDraftStage(stage); setDraftCampaign(campaign); setSessionKey(key => key + 1); setOpen(true); }} style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.7 }]}><Glyph name="filter" size={18} /><Copy weight="semibold" style={{ fontSize: 13 }}>Filters{count ? ` · ${count}` : ''}</Copy></Pressable></View>
+    <View style={styles.header}><Copy accessibilityRole="header" weight="bold" style={styles.heading}>{t("Your submitted leads")}</Copy><Pressable accessibilityRole="button" accessibilityLabel={t("Filters")} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => { setDraftStage(stage); setDraftCampaign(campaign); setSessionKey(key => key + 1); setOpen(true); }} style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.7 }]}><Glyph name="filter" size={18} /><Copy weight="semibold" style={{ fontSize: 13 }}>{t("Filters")}{count ? ` · ${count}` : ''}</Copy></Pressable></View>
     <SelectionSheet visible={open} onClose={close} sheetHeight={sheetHeight}>
-      <View style={styles.sheetHeader}><Copy accessibilityRole="header" weight="bold" style={{ flex: 1, fontSize: 22, lineHeight: 30 }}>Filters</Copy><ActionIcon label="Close filters" onPress={close}><Icon name="close" size={22} /></ActionIcon></View>
+      <View style={styles.sheetHeader}><Copy accessibilityRole="header" weight="bold" style={{ flex: 1, fontSize: 22, lineHeight: 30 }}>{t("Filters")}</Copy><ActionIcon label={t("Close filters")} onPress={close}><Icon name="close" size={22} /></ActionIcon></View>
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }} onContentSizeChange={(_, height) => setBodyHeight(Math.ceil(height))} contentContainerStyle={{ gap: 18 }}>
         <RequestError message={error} onRetry={onRetry} />
-        <View style={{ gap: 12 }}><FieldLabel label="Status" /><FilterChoices label="Status" options={[{ value: '', label: 'All statuses' }, ...stages]} value={draftStage} onChange={setDraftStage} /></View>
-        <View style={{ gap: 12 }}><FieldLabel label="Campaign" /><SelectField key={sessionKey} label="Campaign" hideLabel value={draftCampaign} options={[{ value: '', label: 'All campaigns' }, ...campaigns]} onChange={setDraftCampaign} presentation="inline" searchable={campaigns.length > 5} disabled={loading} /></View>
+        <View style={{ gap: 12 }}><FieldLabel label={t("Status")} /><FilterChoices label={t("Status")} options={[{ value: '', label: t("All statuses") }, ...stages.map(stage => ({ ...stage, label: t(stage.label) }))]} value={draftStage} onChange={setDraftStage} /></View>
+        <View style={{ gap: 12 }}><FieldLabel label={t("Campaign")} /><SelectField key={sessionKey} label={t("Campaign")} hideLabel value={draftCampaign} options={[{ value: '', label: t("All campaigns") }, ...campaigns]} onChange={setDraftCampaign} presentation="inline" searchable={campaigns.length > 5} disabled={loading} /></View>
       </ScrollView>
-      <View style={styles.sheetActions}><View style={{ width: 100 }}><Button label="Reset" accessibilityLabel="Reset filters" compact variant="secondary" onPress={() => { setDraftStage(''); setDraftCampaign(''); setSessionKey(key => key + 1); }} /></View><View style={{ flex: 1 }}><Button label="Show results" compact variant="primary" disabled={loading || Boolean(error)} onPress={() => { onApply(draftStage, draftCampaign); close(); }} /></View></View>
+      <View style={styles.sheetActions}><View style={{ width: 100 }}><Button label={t("Reset")} accessibilityLabel={t("Reset filters")} compact variant="secondary" onPress={() => { setDraftStage(''); setDraftCampaign(''); setSessionKey(key => key + 1); }} /></View><View style={{ flex: 1 }}><Button label={t("Show results")} compact variant="primary" disabled={loading || Boolean(error)} onPress={() => { onApply(draftStage, draftCampaign); close(); }} /></View></View>
     </SelectionSheet>
   </>;
 }

@@ -1,3 +1,6 @@
+import { formatLocale, translate } from '../../i18n/messages';
+import type { Locale } from '../../i18n/preference';
+
 export type Role = 'freelancer' | 'customer';
 export type Stage = 'NEW' | 'QUALIFIED' | 'PROPOSITION' | 'WON' | 'LOST';
 export const stages: { value: Stage; label: string }[] = [
@@ -12,11 +15,15 @@ export function activityLabel(event: string) {
   return names[event] ?? event.toLowerCase().replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase());
 }
 export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase();
-export const money = (value?: string | number | null, currency = 'AED', decimals = false) => `${currency} ${Number(value ?? 0).toLocaleString('en-AE', { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: 2 })}`;
-export const compactMoney = (value?: string | number | null, currency = 'AED') => `${currency} ${new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(value ?? 0))}`;
-export function date(value?: string | null) {
-  if (!value || Number.isNaN(Date.parse(value))) return 'Not set';
-  return new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Dubai' });
+export function money(value?: string | number | null, currency = 'AED', decimals = false, locale: Locale = 'en') {
+  return `${currency} ${new Intl.NumberFormat(formatLocale(locale), { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: 2 }).format(Number(value ?? 0))}`;
+}
+export function compactMoney(value?: string | number | null, currency = 'AED', locale: Locale = 'en') {
+  return `${currency} ${new Intl.NumberFormat(formatLocale(locale), { notation: 'compact', maximumFractionDigits: 1 }).format(Number(value ?? 0))}`;
+}
+export function date(value?: string | null, locale: Locale = 'en') {
+  if (!value || Number.isNaN(Date.parse(value))) return translate(locale, 'Not set');
+  return new Date(value).toLocaleDateString(locale === 'en' ? 'en-GB' : formatLocale(locale), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Dubai' });
 }
 export type Resource = { id: number; originalName: string; mimeType?: string };
 export type CustomField = { fieldKey: string; label: string; fieldType: 'TEXT' | 'NUMBER' | 'DATE' | 'BOOLEAN' | 'SELECT'; required: boolean; choices?: string[] };
@@ -30,7 +37,10 @@ export type Campaign = {
   unavailable?: boolean; restricted?: boolean; guides?: Resource[]; customLeadFields?: CustomField[];
   capabilities?: { introduceLead?: boolean; edit?: boolean; changeStatus?: boolean; delete?: boolean };
 };
-export const reward = (c: Campaign) => c.rewardKind === 'PERCENTAGE' ? `${c.percentageRate}%` : money(c.fixedAmount, c.currency);
+export function reward(c: Campaign, locale: Locale = 'en') {
+  if (c.rewardKind !== 'PERCENTAGE') return money(c.fixedAmount, c.currency, false, locale);
+  return new Intl.NumberFormat(formatLocale(locale), { style: 'percent', maximumFractionDigits: 2 }).format(Number(c.percentageRate) / 100);
+}
 export type Activity = { id: number; eventType: string; note?: string | null; createdAt: string; followUpAt?: string; details?: Record<string, unknown> };
 export type Reward = { id: number; version: number; amount: string; currency: string; status: string; walletCreditedAt?: string; statementReference?: string; campaignName?: string; freelancerName?: string; leadName?: string; createdAt?: string; events?: Activity[]; leadId?: number };
 export type Lead = {

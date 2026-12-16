@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { colors, spacing } from '../theme';
@@ -16,6 +17,7 @@ function StoryStep({ label, active, index }: { label: string; active: boolean; i
 
 /** Marketing story only; no live sales, leads or reward amounts are simulated. */
 export function CardReferralIllustration() {
+  const t = useCopy();
   const [stage, setStage] = useState(0);
   const [motion] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -38,8 +40,8 @@ export function CardReferralIllustration() {
     return () => { alive = false; preference.remove(); stop(); };
   }, [motion]);
   const current = referralSteps[stage];
-  return <View style={styles.scene} accessibilityLabel="Share a campaign, connect people and earn when your referral succeeds.">
-    <View style={styles.topline}><Copy weight="bold" style={styles.eyebrow}>THE REFERRAL EFFECT</Copy><View style={styles.spark}><Icon name="arrow-right" color={colors.accent} size={18} /></View></View>
+  return <View style={styles.scene} accessibilityLabel={t("Share a campaign, connect people and earn when your referral succeeds.")}>
+    <View style={styles.topline}><Copy weight="bold" style={styles.eyebrow}>{t("THE REFERRAL EFFECT")}</Copy><View style={styles.spark}><Icon name="arrow-right" color={colors.accent} size={18} /></View></View>
     <View style={styles.story} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
       <View style={styles.backCard} />
       <Animated.View style={[styles.paper, { opacity: motion, transform: [{ translateY: motion.interpolate({ inputRange: [0, 1], outputRange: [9, 0] }) }] }]}>

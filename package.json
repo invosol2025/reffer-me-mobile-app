@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.2",
+    "@formatjs/icu-messageformat-parser": "2",
     "@react-native-community/datetimepicker": "9.2.1",
     "country-state-city": "3.2.1",
     "expo": "~58.1.3",
@@ -25,6 +26,7 @@
     "expo-system-ui": "~58.0.7",
     "expo-video": "~58.0.14",
     "expo-web-browser": "~58.1.0",
+    "intl-messageformat": "10",
     "libphonenumber-js": "^1.13.18",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -54,7 +56,11 @@
     "test:auth": "node tests/auth-api.test.cjs",
     "test:auth-parity": "node tests/auth-field-parity.test.cjs",
     "test:signup": "node tests/signup-progress-ui.cjs",
-    "android:emulator": "bash ./scripts/android-emulator.sh"
+    "android:emulator": "bash ./scripts/android-emulator.sh",
+    "i18n:sync": "node scripts/sync-i18n.cjs ../reffer-me/refferme-frontend",
+    "i18n:check": "node scripts/sync-i18n.cjs --check",
+    "test:i18n": "node --test tests/i18n.test.cjs",
+    "test:i18n-ui": "node tests/i18n-ui.cjs"
   },
   "private": true,
   "engines": {

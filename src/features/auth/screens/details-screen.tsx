@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
@@ -14,6 +15,7 @@ import { colors } from '../theme';
 import type { FormErrors } from '../validation';
 
 export function BusinessDetailsScreen() {
+  const t = useCopy();
   const { signupStarted, business, setBusiness, licenseFile, setLicenseFile, saveApplicationDetails, sendSignupOtp } = useAuth();
   const action = useAuthAction();
   const navigate = useAuthNavigation();
@@ -33,23 +35,24 @@ export function BusinessDetailsScreen() {
     setErrors(next);
     if (!Object.values(next).some(Boolean)) void action.run(async () => { await saveApplicationDetails(); await sendSignupOtp(); }, () => navigate('/auth/verify-email'));
   }
-  return <AuthScreen signupStep={2} layout="business" title="Business details" onBack={() => router.replace('/auth/sign-up')}>
+  return <AuthScreen signupStep={2} layout="business" title={t("Business details")} onBack={() => router.replace('/auth/sign-up')}>
     <FormFields>
-    <Field required editable={!action.busy} label="Company name" placeholder="Registered company name" autoCapitalize="words" value={business.company} onChangeText={v => update('company', v)} error={errors.company} maxLength={200} />
-    <Field required editable={!action.busy} label="Trade license number" placeholder="Enter license number" value={business.license} onChangeText={v => update('license', v)} error={errors.license} maxLength={150} />
+    <Field required editable={!action.busy} label={t("Company name")} placeholder={t("Registered company name")} autoCapitalize="words" value={business.company} onChangeText={v => update('company', v)} error={errors.company} maxLength={200} />
+    <Field required editable={!action.busy} ltr label={t("Trade license number")} placeholder={t("Enter license number")} value={business.license} onChangeText={v => update('license', v)} error={errors.license} maxLength={150} />
     <LocationFields value={business} disabled={action.busy} errors={errors} onChange={value => {
       setBusiness({ ...business, country: value.country, region: value.region ?? '', city: value.city });
       setErrors(e => ({ ...e, country: undefined, region: undefined, city: undefined }));
     }} />
-    <Field editable={!action.busy} label="VAT number" placeholder="Enter VAT number" value={business.vat} onChangeText={v => update('vat', v)} maxLength={150} />
-    <DocumentUpload required appearance="outlined" disabled={action.busy} label="Upload trade license" value={licenseFile} onChange={file => { setLicenseFile(file); setErrors(e => ({ ...e, file: undefined })); }} error={errors.file} />
+    <Field editable={!action.busy} ltr label={t("VAT number")} placeholder={t("Enter VAT number")} value={business.vat} onChangeText={v => update('vat', v)} maxLength={150} />
+    <DocumentUpload required appearance="outlined" disabled={action.busy} label={t("Upload trade license")} value={licenseFile} onChange={file => { setLicenseFile(file); setErrors(e => ({ ...e, file: undefined })); }} error={errors.file} />
     </FormFields>
     <FieldError message={action.error} />
-    <Button label="Continue" loading={action.busy} onPress={submit} />
+    <Button label={t("Continue")} loading={action.busy} onPress={submit} />
   </AuthScreen>;
 }
 
 export function IdentityScreen() {
+  const t = useCopy();
   const { signupStarted, documentType, setDocumentType, documentNumber, setDocumentNumber, identityFile, setIdentityFile, contact, skipPayout, setSkipPayout, payoutAccounts, addPayout, updatePayout, removePayout, saveApplicationDetails, sendSignupOtp } = useAuth();
   const action = useAuthAction();
   const navigate = useAuthNavigation();
@@ -65,27 +68,27 @@ export function IdentityScreen() {
     if (!validCountryCity(contact.countryCode, contact.city)) { setErrors(e => ({ ...e, location: 'Return to Create account and choose your country and city.' })); return; }
     if (!Object.values(next).some(Boolean)) void action.run(async () => { await saveApplicationDetails(); await sendSignupOtp(); }, () => navigate('/auth/verify-email'));
   }
-  return <AuthScreen signupStep={2} layout="identity" title="Identity details" subtitle="Share your details for admin review." onBack={() => router.replace('/auth/sign-up')}>
+  return <AuthScreen signupStep={2} layout="identity" title={t("Identity details")} subtitle={t("Share your details for admin review.")} onBack={() => router.replace('/auth/sign-up')}>
     <FormFields>
-    <SelectField required disabled={action.busy} label="Document type" placeholder="Passport or Emirates ID" value={documentType} options={['Emirates ID', 'Passport']} onChange={value => { if (value !== documentType) { setDocumentType(value); setDocumentNumber(''); setIdentityFile(null); } setErrors(e => ({ ...e, type: undefined, number: undefined, file: undefined })); }} error={errors.type} />
-    <Field required editable={!action.busy} label="Document number" placeholder="Enter your ID or passport number" value={documentNumber} onChangeText={value => { setDocumentNumber(value); setErrors(e => ({ ...e, number: undefined })); }} error={errors.number} maxLength={150} />
-    <DocumentUpload required appearance="outlined" disabled={action.busy} label="Upload identity document" value={identityFile} onChange={file => { setIdentityFile(file); setErrors(e => ({ ...e, file: undefined })); }} error={errors.file} />
-    <Copy weight="bold" style={{ fontSize: 18, marginTop: 8 }}>Payment details</Copy>
+    <SelectField required disabled={action.busy} label={t("Document type")} placeholder={t("Passport or Emirates ID")} value={documentType} options={['Emirates ID', 'Passport'].map(value => ({ value, label: t(value) }))} onChange={value => { if (value !== documentType) { setDocumentType(value); setDocumentNumber(''); setIdentityFile(null); } setErrors(e => ({ ...e, type: undefined, number: undefined, file: undefined })); }} error={errors.type} />
+    <Field required editable={!action.busy} ltr label={t("Document number")} placeholder={t("Enter your ID or passport number")} value={documentNumber} onChangeText={value => { setDocumentNumber(value); setErrors(e => ({ ...e, number: undefined })); }} error={errors.number} maxLength={150} />
+    <DocumentUpload required appearance="outlined" disabled={action.busy} label={t("Upload identity document")} value={identityFile} onChange={file => { setIdentityFile(file); setErrors(e => ({ ...e, file: undefined })); }} error={errors.file} />
+    <Copy weight="bold" style={{ fontSize: 18, marginTop: 8 }}>{t("Payment details")}</Copy>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <Copy style={{ flex: 1 }}>Add payment details later</Copy>
-      <Switch accessibilityLabel="Add payment details later" value={skipPayout} disabled={action.busy} trackColor={{ true: colors.brand, false: colors.border }} onValueChange={value => { setSkipPayout(value); setPaymentErrors({}); }} />
+      <Copy style={{ flex: 1 }}>{t("Add payment details later")}</Copy>
+      <Switch accessibilityLabel={t("Add payment details later")} value={skipPayout} disabled={action.busy} trackColor={{ true: colors.brand, false: colors.border }} onValueChange={value => { setSkipPayout(value); setPaymentErrors({}); }} />
     </View>
     {!skipPayout && <View style={{ gap: 24 }}>
       {payoutAccounts.map((account, index) => <View key={account.id} style={{ gap: 12 }}>
-        {(payoutAccounts.length > 1 || index > 0) && <Copy weight="semibold">Payment account {index + 1}</Copy>}
+        {(payoutAccounts.length > 1 || index > 0) && <Copy weight="semibold">{t("Payment account ")}{index + 1}</Copy>}
         <PayoutFields value={account.details} disabled={action.busy} errors={paymentErrors[account.id]} onChange={details => { updatePayout(account.id, details); setPaymentErrors(current => ({ ...current, [account.id]: {} })); }} />
-        {index > 0 && <Button variant="secondary" label={'Remove payment account ' + (index + 1)} disabled={action.busy} onPress={() => { removePayout(account.id); setPaymentErrors({}); }} />}
+        {index > 0 && <Button variant="secondary" label={t('Remove payment account {number}', { number: index + 1 })} disabled={action.busy} onPress={() => { removePayout(account.id); setPaymentErrors({}); }} />}
       </View>)}
-      <Button variant="secondary" label="Add another payment method" disabled={action.busy} onPress={addPayout} />
+      <Button variant="secondary" label={t("Add another payment method")} disabled={action.busy} onPress={addPayout} />
     </View>}
     <FieldError message={errors.location} />
     </FormFields>
     <FieldError message={action.error} />
-    <Button label="Continue" loading={action.busy} onPress={submit} />
+    <Button label={t("Continue")} loading={action.busy} onPress={submit} />
   </AuthScreen>;
 }

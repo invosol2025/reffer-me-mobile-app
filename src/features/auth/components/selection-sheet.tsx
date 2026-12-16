@@ -1,11 +1,14 @@
+import { LocalizedView } from '@/i18n/localized-view';
+import { useCopy } from '@/i18n/provider';
 import { useEffect, useState, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Animated, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Modal, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, screenLayout } from '../theme';
 
 const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
 
 export function SelectionSheet({ visible, onClose, searchable = false, sheetHeight, children }: PropsWithChildren<{ visible: boolean; onClose: () => void; searchable?: boolean; sheetHeight?: number }>) {
+  const t = useCopy();
   const [mounted, setMounted] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [progress] = useState(() => new Animated.Value(0));
@@ -30,11 +33,11 @@ export function SelectionSheet({ visible, onClose, searchable = false, sheetHeig
     return () => animation.stop();
   }, [sheetHeight, layoutHeight, reduceMotion]);
   return <Modal visible={visible || mounted} onShow={() => { if (visible) setMounted(true); }} transparent statusBarTranslucent animationType="none" onRequestClose={onClose}>
-    <View style={styles.overlay}>
+    <LocalizedView style={styles.overlay}>
       <Animated.View testID="select-sheet-backdrop" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]} />
-      <Pressable accessibilityLabel="Close choices" accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} />
+      <Pressable accessibilityLabel={t("Close choices")} accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} />
       <AnimatedSafeAreaView testID="select-sheet" edges={['bottom']} accessibilityViewIsModal style={[styles.sheet, searchable && { height: '75%' }, sheetHeight !== undefined && { height: layoutHeight }, { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height * 0.75, 0] }) }] }]}>{children}</AnimatedSafeAreaView>
-    </View>
+    </LocalizedView>
   </Modal>;
 }
 const styles = StyleSheet.create({

@@ -1,3 +1,5 @@
+import { useCopy } from '@/i18n/provider';
+import { LanguageSelector } from '@/i18n/language-selector';
 import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -11,6 +13,7 @@ import { colors, spacing, screenLayout } from '../theme';
 
 /** The original café-photo layout is preserved in welcome-screen-classic.tsx. */
 export default function WelcomeScreen() {
+  const t = useCopy();
   const { role, chooseRole, session } = useAuth();
   const insets = useSafeAreaInsets();
   const navigate = useAuthNavigation();
@@ -20,16 +23,16 @@ export default function WelcomeScreen() {
     <StatusBar style="light" /><WelcomeVideoBackground />
     <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: Math.max(insets.top, 24) + 16, paddingBottom: Math.max(insets.bottom, 24) }]} showsVerticalScrollIndicator={false} bounces={false}>
       <View style={styles.shell}>
-        <View style={styles.brand}><Brand inverse /></View>
+        <View style={styles.brand}><Brand inverse /></View><LanguageSelector inverse style={{ position: 'absolute', top: 12, end: 0 }} />
         <View style={styles.hero}>
-          <View style={styles.heading}><Copy accessibilityRole="header" weight="bold" style={styles.title}>Let’s get you started</Copy><Copy tone="muted" weight="medium" style={styles.tagline}>Choose your account type to continue.</Copy></View>
+          <View style={styles.heading}><Copy accessibilityRole="header" weight="bold" style={styles.title}>{t("Let’s get you started")}</Copy><Copy tone="muted" weight="medium" style={styles.tagline}>{t("Choose your account type to continue.")}</Copy></View>
         </View>
         <View style={styles.form}>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Account type" style={styles.options}>
+          <View accessibilityRole="radiogroup" accessibilityLabel={t("Account type")} style={styles.options}>
             <AccountRoleCard role="freelancer" selected={role === 'freelancer'} onSelect={chooseRole} />
             <AccountRoleCard role="customer" selected={role === 'customer'} onSelect={chooseRole} />
           </View>
-          <View style={styles.actions}><Button label="Log in" variant="primary" icon="arrow-right" onPress={() => navigate('/auth/sign-in')} /><View style={styles.signup}><Copy tone="surface">New here?</Copy><TextAction tone="surface" onPress={() => navigate('/auth/sign-up')}>Create account</TextAction></View></View>
+          <View style={styles.actions}><Button label={t("Log in")} variant="primary" icon="arrow-right" onPress={() => navigate('/auth/sign-in')} /><View style={styles.signup}><Copy tone="surface">{t("New here?")}</Copy><TextAction tone="surface" onPress={() => navigate('/auth/sign-up')}>{t("Create account")}</TextAction></View></View>
         </View>
       </View>
     </ScrollView>

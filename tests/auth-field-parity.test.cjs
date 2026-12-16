@@ -4,7 +4,7 @@ const path = require('node:path');
 const load = require('./load-typescript.cjs');
 const root = path.resolve(__dirname, '..');
 const mobile = name => load(path.join(root, 'src/features/auth', name + '.ts'));
-const web = name => load(path.join(root, '../reffer-me/src', name + '.ts'));
+const web = name => load(path.join(root, '../reffer-me/refferme-frontend/src', name + '.ts'));
 const payments = mobile('payout-details');
 const webPayments = web('features/freelancer/payout-details');
 const { paymentPayload } = mobile('signup-payload');

@@ -1,9 +1,12 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { useLanguage } from '../../../i18n/provider';
 import { colors } from '../theme';
 
-export type IconName = 'phone' | 'whatsapp' | 'plus' | 'user' | 'log-out' | 'arrow-left' | 'arrow-right' | 'check' | 'eye' | 'eye-off' | 'chevron-down' | 'upload' | 'file' | 'close' | 'shield' | 'briefcase' | 'users' | 'mail' | 'lock' | 'clock';
+export type IconName = 'phone' | 'whatsapp' | 'plus' | 'user' | 'log-out' | 'arrow-left' | 'arrow-right' | 'check' | 'eye' | 'eye-off' | 'chevron-down' | 'upload' | 'file' | 'close' | 'shield' | 'briefcase' | 'users' | 'mail' | 'lock' | 'clock' | 'globe';
 
 export function Icon({ name, size = 22, color = colors.brand, strokeWidth = 1.8 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
+  const { direction } = useLanguage();
+  const mirrored = direction === 'rtl' && (name === 'arrow-left' || name === 'arrow-right' || name === 'log-out');
   const paths: Partial<Record<IconName, string>> = {
     plus: 'M12 5v14M5 12h14',
     phone: 'M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 18a19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 3.2 2 2 0 0 1 4.1 1h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z',
@@ -22,10 +25,11 @@ export function Icon({ name, size = 22, color = colors.brand, strokeWidth = 1.8 
     users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
     mail: 'm3 5 9 7 9-7',
     lock: 'M7 11V7a5 5 0 0 1 10 0v4M12 15v2',
+    globe: 'M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z',
     clock: 'M12 6v6l4 2',
   };
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={mirrored && { transform: [{ scaleX: -1 }] }} aria-hidden>
       {paths[name] && <Path d={paths[name]} fill={name === 'whatsapp' ? color : 'none'} stroke={name === 'whatsapp' ? 'none' : color} />}
       {(name === 'eye' || name === 'eye-off') && <><Path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><Circle cx={12} cy={12} r={3} />{name === 'eye-off' && <Path d="m3 3 18 18" />}</>}
       {name === 'briefcase' && <Rect x={3} y={6} width={18} height={15} rx={2} />}
@@ -33,6 +37,7 @@ export function Icon({ name, size = 22, color = colors.brand, strokeWidth = 1.8 
       {name === 'mail' && <Rect x={2} y={4} width={20} height={16} rx={2} />}
       {name === 'lock' && <Rect x={4} y={11} width={16} height={11} rx={2} />}
       {name === 'user' && <Circle cx={12} cy={7} r={4} />}
+      {name === 'globe' && <Circle cx={12} cy={12} r={9} />}
       {name === 'clock' && <Circle cx={12} cy={12} r={10} />}
     </Svg>
   );

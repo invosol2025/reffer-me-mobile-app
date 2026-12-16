@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { AccountRole } from '../auth-context';
 import { colors, spacing } from '../theme';
@@ -10,10 +11,11 @@ const roles = {
 } as const;
 
 export function AccountRoleCard({ role, selected, onSelect }: { role: AccountRole; selected: boolean; onSelect: (role: AccountRole) => void }) {
+  const t = useCopy();
   const option = roles[role];
-  return <Pressable accessibilityRole="radio" accessibilityLabel={option.title} accessibilityState={{ checked: selected }} aria-checked={selected} onPress={() => onSelect(role)} style={({ pressed }) => [styles.card, selected && styles.selected, pressed && styles.pressed]}>
+  return <Pressable accessibilityRole="radio" accessibilityLabel={t(option.title)} accessibilityState={{ checked: selected }} aria-checked={selected} onPress={() => onSelect(role)} style={({ pressed }) => [styles.card, selected && styles.selected, pressed && styles.pressed]}>
     <View style={[styles.icon, selected && styles.selectedIcon]}><Icon name={option.icon} size={23} /></View>
-    <View style={styles.text}><Copy weight="bold" style={styles.title}>{option.title}</Copy><Copy tone="muted" style={styles.description}>{option.description}</Copy></View>
+    <View style={styles.text}><Copy weight="bold" style={styles.title}>{t(option.title)}</Copy><Copy tone="muted" style={styles.description}>{t(option.description)}</Copy></View>
   </Pressable>;
 }
 

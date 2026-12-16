@@ -52,6 +52,18 @@ Native refresh tokens use Expo SecureStore; access tokens stay in memory. Web us
 
 Use a real delivered email code for manual testing. Automated backend tests use a disposable PostgreSQL database and a loopback email stub, and never deliver mail externally. Native keyboard, document picking and SecureStore behavior still need a device check before release.
 
+## Languages
+
+English is the first-launch language. The language control on auth screens and workspace headers offers English, العربية, हिन्दी, and اردو. The app stores the selection locally and updates the open screen in place. The language provider keeps form state, file selections, and route parameters in memory while direction changes.
+
+Signed-in sessions adopt a supported `profile.preferredLocale` from login or refresh. The app saves account preferences with `PATCH /auth/preferences` and `{ preferredLocale }`. A failed save leaves the selected language active and exposes Retry in the language sheet. Pending saves are stored by account so one user's retry cannot be sent for another user. Account sync requires the same preference-enabled API deployment used by the web app.
+
+The checked-in catalogs come from the web app's `src/messages` and `src/i18n`. Run `npm run i18n:sync` from this repo when the adjacent web catalogs change, then review and commit `src/i18n/generated/`. For another checkout, run `node scripts/sync-i18n.cjs /path/to/refferme-frontend`. Use `npm run i18n:check` to check key coverage and parsed ICU signatures offline. To check drift against the source checkout, pass its path to `node scripts/sync-i18n.cjs --check`.
+
+Add shared strings in the web catalogs first. Add copy unique to mobile in each locale under `src/i18n/mobile/`, with the original English string as the key. Pass names, amounts, and campaign titles as ICU values where a sentence needs them. The app stores the underlying input data and identifiers in their original formats.
+
+Run `npm run test:i18n` for locale storage, formatting, and the API client contract. Start Expo web, then run `npm run test:i18n-ui` with Chromium available and Playwright installed in the adjacent web checkout. The browser tests use mocked API responses and cover RTL, live form and file preservation, and account save and retry for both workspace roles.
+
 ## Auth field parity with the web app
 
 The auth forms in `../reffer-me` are the field and validation reference:
