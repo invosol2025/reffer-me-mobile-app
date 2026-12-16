@@ -1,4 +1,6 @@
-export type Profile = { id: number; role: 'CUSTOMER' | 'FREELANCER' | 'ADMIN'; fullName: string; email: string; mobile: string; approvalStatus: string };
+import { type Locale } from '../../i18n/preference';
+
+export type Profile = { id: number; role: 'CUSTOMER' | 'FREELANCER' | 'ADMIN'; fullName: string; email: string; mobile: string; approvalStatus: string; preferredLocale?: Locale | null };
 export type Session = { accessToken: string; refreshToken?: string; profile: Profile; expiresIn: number };
 export type DraftCredential = { userId: number; draftToken: string; expiresAt: string };
 export type ResetCredential = { token: string; expiresAt: string };
@@ -46,6 +48,7 @@ export function createAuthClient(options: Options) {
   const fetcher = options.fetcher ?? fetch;
   let session: Session | null = null;
   let generation = 0;
+  let preferenceRevision = 0;
   let refreshing: Promise<Session | null> | null = null;
   let persistence = Promise.resolve();
   const listeners = new Set<(value: Session | null) => void>();
@@ -79,6 +82,7 @@ export function createAuthClient(options: Options) {
   async function refresh({ timeoutMs = 30000 }: { timeoutMs?: number } = {}): Promise<Session | null> {
     if (refreshing) return refreshing;
     const epoch = generation;
+    const revision = preferenceRevision;
     const job = (async () => {
       try {
         const token = session?.refreshToken ?? (options.native ? await options.loadRefresh() : null);
@@ -88,6 +92,9 @@ export function createAuthClient(options: Options) {
         if (epoch !== generation) return null;
         if (options.native) await persist(next.refreshToken ?? null);
         if (epoch !== generation) return null;
+        if (revision !== preferenceRevision && session?.profile.id === next.profile.id) {
+          next.profile.preferredLocale = session.profile.preferredLocale;
+        }
         publish(next);
         return next;
       } catch (error) {
@@ -144,6 +151,17 @@ export function createAuthClient(options: Options) {
       if (epoch !== generation) throw new ApiError('Sign-in was cancelled. Please try again.');
       publish(next);
       return next;
+    },
+    async saveLanguage(preferredLocale: Locale, accountId: number) {
+      const epoch = generation;
+      if (session?.profile.id !== accountId) throw new ApiError('Please sign in again.', 401, 'SESSION_EXPIRED');
+      const saved = await authenticated<{ preferredLocale: Locale }>('/auth/preferences', json('PATCH', { preferredLocale }));
+      if (saved?.preferredLocale !== preferredLocale) {
+        throw new ApiError('We could not complete this request. Please try again shortly.', 0, 'INVALID_RESPONSE');
+      }
+      if (epoch !== generation || session?.profile.id !== accountId) throw new ApiError('Please sign in again.', 401, 'SESSION_EXPIRED');
+      preferenceRevision++;
+      publish({ ...session, profile: { ...session.profile, preferredLocale } });
     },
     async logout() {
       // Revoke the current family while this API credential is still accepted.

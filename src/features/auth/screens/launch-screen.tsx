@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { AuthBackground } from '../components/ui';
@@ -7,6 +8,7 @@ import { startLaunchMotion } from '../launch-lifecycle';
 
 /** Three original splash frames, followed by the existing account-type welcome. */
 export default function LaunchScreen({ ready, onComplete }: { ready: boolean; onComplete: () => void }) {
+  const t = useCopy();
   const [motionReady, setMotionReady] = useState(false);
   const [brandReady, setBrandReady] = useState(false);
   const [backgroundReady, setBackgroundReady] = useState(false);
@@ -44,6 +46,6 @@ export default function LaunchScreen({ ready, onComplete }: { ready: boolean; on
     animation.start(complete);
     return () => { active = false; clearTimeout(deadline); animation.stop(); };
   }, [motionReady, onComplete, ready, splash]);
-  return <View style={styles.screen} accessibilityLabel="Starting Reffer Me" accessibilityState={{ busy: !assetsReady }}><Animated.View style={[StyleSheet.absoluteFill, { opacity: splash }]}><AuthBackground onReady={onBackgroundReady} /><SplashBrand growth={growth} reveal={reveal} onReady={onBrandReady} /></Animated.View></View>;
+  return <View style={styles.screen} accessibilityLabel={t("Starting Reffer Me")} accessibilityState={{ busy: !assetsReady }}><Animated.View style={[StyleSheet.absoluteFill, { opacity: splash }]}><AuthBackground onReady={onBackgroundReady} /><SplashBrand growth={growth} reveal={reveal} onReady={onBrandReady} /></Animated.View></View>;
 }
 const styles = StyleSheet.create({ screen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.background, zIndex: 1 } });

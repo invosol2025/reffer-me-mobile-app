@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { createRequire } = require('node:module');
 const { resolve } = require('node:path');
 const { mkdir } = require('node:fs/promises');
-const { chromium } = createRequire(resolve(__dirname, '../../reffer-me/package.json'))('playwright');
+const webPackage = [resolve(__dirname, '../../reffer-me/refferme-frontend/package.json'), resolve(__dirname, '../../reffer-me/package.json')].find(file => require('node:fs').existsSync(file));
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || createRequire(webPackage).resolve('playwright'));
 const base = process.env.MOBILE_TEST_URL || 'http://localhost:8081';
 const output = '/tmp/reffer-mobile-signup';
 

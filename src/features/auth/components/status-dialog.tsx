@@ -1,3 +1,5 @@
+import { LocalizedView } from '@/i18n/localized-view';
+import { LanguageSelector } from '@/i18n/language-selector';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { Modal, StyleSheet, View } from 'react-native';
@@ -18,12 +20,12 @@ export function StatusPanel({ title, message, action, onAction }: StatusProps) {
 }
 
 export function StatusScreen(props: StatusProps) {
-  return <View style={styles.screen}><StatusBar style="dark" /><StatusPanel {...props} /></View>;
+  return <View style={styles.screen}><StatusBar style="dark" /><LanguageSelector style={{ position: 'absolute', top: 62, end: 20 }} /><StatusPanel {...props} /></View>;
 }
 
 export function StatusDialog({ visible, onClose, ...props }: StatusProps & { visible: boolean; onClose: () => void }) {
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-    <View style={styles.screen}><StatusPanel {...props} /></View>
+    <LocalizedView style={styles.screen}><StatusPanel {...props} /></LocalizedView>
   </Modal>;
 }
 

@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useAuthAction } from '../use-auth-action';
@@ -7,6 +8,7 @@ import { EmailVerificationForm } from '../components/email-verification-form';
 import { maskEmail } from '../mask-email';
 
 export default function VerifyEmailScreen() {
+  const t = useCopy();
   const { purpose } = useLocalSearchParams<{ purpose?: string }>();
   const reset = purpose === 'reset';
   const { contact, resetEmail, role, signupStarted, maskedSignupEmail, emailVerified, verifySignup, verifyReset, sendResetOtp, sendSignupOtp, submitApplication, resendAt } = useAuth();
@@ -38,7 +40,7 @@ export default function VerifyEmailScreen() {
   }
 
   if (!email || (!reset && !signupStarted)) return <Redirect href={reset ? '/auth/forgot-password' : '/auth/sign-up'} />;
-  return <AuthScreen signupStep={reset ? undefined : 3} layout="verification" title={reset ? 'Enter reset code' : 'Verification'} onBack={() => router.replace(reset ? '/auth/forgot-password' : role === 'customer' ? '/auth/business-details' : '/auth/identity')}>
+  return <AuthScreen signupStep={reset ? undefined : 3} layout="verification" title={reset ? t("Enter reset code") : t("Verification")} onBack={() => router.replace(reset ? '/auth/forgot-password' : role === 'customer' ? '/auth/business-details' : '/auth/identity')}>
     <EmailVerificationForm email={reset ? maskEmail(resetEmail) : maskedSignupEmail || maskEmail(contact.email)} code={code} onChange={value => { setCode(value); setError(''); }} onVerify={verify} onResend={resend}
       onChangeEmail={() => router.replace(reset ? '/auth/forgot-password' : '/auth/sign-up')} remaining={remaining} verified={!reset && emailVerified} busy={action.busy} error={error || action.error} verifyLabel={reset ? 'Verify code' : undefined} />
   </AuthScreen>;

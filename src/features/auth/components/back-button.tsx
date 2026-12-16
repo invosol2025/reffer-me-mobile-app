@@ -1,9 +1,11 @@
+import { useCopy } from '@/i18n/provider';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors } from '../theme';
 import { Icon } from './icon';
 
 export function BackButton({ onPress, label = 'Go back' }: { onPress: () => void; label?: string }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+  const t = useCopy();
+  return <Pressable accessibilityRole="button" accessibilityLabel={t(label)} onPress={onPress} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
     <View style={styles.circle}><Icon name="arrow-left" size={20} /></View>
   </Pressable>;
 }

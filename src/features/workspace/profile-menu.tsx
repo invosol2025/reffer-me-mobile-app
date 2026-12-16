@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { router, type Href } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -13,13 +14,15 @@ import { initials, type Role } from './domain';
 function MenuItem({ label, onPress, disabled, busy = false, danger = false }: {
   label: string; onPress: () => void; disabled: boolean; busy?: boolean; danger?: boolean;
 }) {
+  const t = useCopy();
   return <Pressable accessibilityRole="menuitem" accessibilityLabel={label} accessibilityState={{ disabled, busy }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
     {busy ? <ActivityIndicator size="small" color={colors.error} /> : <Icon name={danger ? 'log-out' : 'user'} size={18} color={danger ? colors.error : colors.brand} />}
-    <Copy weight="semibold" style={[styles.label, danger && { color: colors.error }]}>{busy ? 'Signing out…' : label}</Copy>
+    <Copy weight="semibold" style={[styles.label, danger && { color: colors.error }]}>{busy ? t("Signing out…") : label}</Copy>
   </Pressable>;
 }
 
 export function ProfileMenu({ role }: { role: Role }) {
+  const t = useCopy();
   const { session, chooseRole } = useAuth();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -45,16 +48,16 @@ export function ProfileMenu({ role }: { role: Role }) {
     void logout.run(() => api.logout(), () => { chooseRole(role); setOpen(false); router.replace({ pathname: '/auth/sign-in', params: { accountRole: role } }); });
   }
   return <>
-    <Pressable ref={trigger} collapsable={false} accessibilityRole="button" accessibilityLabel="Open profile menu" accessibilityState={{ expanded: open, disabled: logout.busy }} aria-expanded={open} disabled={logout.busy} onPress={show} style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}>
+    <Pressable ref={trigger} collapsable={false} accessibilityRole="button" accessibilityLabel={t("Open profile menu")} accessibilityState={{ expanded: open, disabled: logout.busy }} aria-expanded={open} disabled={logout.busy} onPress={show} style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}>
       <Copy weight="bold" style={{ fontSize: 14 }}>{initials(session?.profile.fullName)}</Copy>
     </Pressable>
     <Modal visible={open} transparent statusBarTranslucent animationType="none" onRequestClose={() => setOpen(false)}>
       <View ref={overlay} collapsable={false} style={styles.overlay} onLayout={() => overlay.current?.measureInWindow((x, y) => setOrigin({ x, y }))}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close profile menu" style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
-        {origin && <View accessibilityRole="menu" accessibilityLabel="Account menu" accessibilityViewIsModal style={[styles.menu, { left, top, width: menuWidth, maxHeight: Math.max(110, height - top - insets.bottom - 20) }]}>
-          <MenuItem label="My Profile" disabled={logout.busy} onPress={() => { setOpen(false); router.navigate(`/${role}/profile` as Href); }} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Close profile menu")} style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
+        {origin && <View accessibilityRole="menu" accessibilityLabel={t("Account menu")} accessibilityViewIsModal style={[styles.menu, { left, top, width: menuWidth, maxHeight: Math.max(110, height - top - insets.bottom - 20) }]}>
+          <MenuItem label={t("My Profile")} disabled={logout.busy} onPress={() => { setOpen(false); router.navigate(`/${role}/profile` as Href); }} />
           <View style={styles.divider} />
-          <MenuItem label="Sign Out" disabled={logout.busy} busy={logout.busy} danger onPress={signOut} />
+          <MenuItem label={t("Sign Out")} disabled={logout.busy} busy={logout.busy} danger onPress={signOut} />
           {Boolean(logout.error) && <View style={styles.error}><FieldError message={logout.error} /></View>}
         </View>}
       </View>

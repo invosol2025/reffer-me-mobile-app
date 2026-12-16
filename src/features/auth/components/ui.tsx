@@ -1,3 +1,6 @@
+import { LanguageSelector } from '../../../i18n/language-selector';
+import { useCopy, useLanguage } from '../../../i18n/provider';
+import { localeFont } from '../../../i18n/typography';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -19,7 +22,10 @@ import { SignupProgress, type SignupStep } from './signup-progress';
 export function Copy({ tone = 'ink', weight = 'regular', style, ...props }: TextProps & {
   tone?: keyof typeof colors; weight?: keyof typeof fonts;
 }) {
-  return <Text {...props} style={[styles.copy, { fontFamily: fonts[weight], color: colors[tone] }, style]} />;
+  const { direction, locale } = useLanguage();
+  return <Text {...props} lang={Platform.OS === 'web' ? locale : undefined} accessibilityLanguage={locale}
+    style={[styles.copy, { fontFamily: fonts[weight], color: colors[tone], writingDirection: direction, textAlign: direction === 'rtl' ? 'right' : undefined }, style,
+      locale !== 'en' && { fontFamily: localeFont(locale, weight) }]} />;
 }
 
 export function RequiredMark() {
@@ -69,7 +75,7 @@ export function AuthScreen({ children, title, subtitle, layout = 'sign-up', back
     <StatusBar style="dark" />
     <AuthBrandBackground />
     <View style={styles.shell}>
-      <View style={{ height: headerHeight, paddingTop: statusArea + 12, paddingHorizontal: screenLayout.horizontalPadding }}>{back ? <View style={styles.signInHeader}><BackAction iconOnly label={backLabel} onPress={goBack} /><View pointerEvents="none" style={styles.signInBrand}><Brand compact /></View></View> : <Brand />}</View>
+      <View style={{ height: headerHeight, paddingTop: statusArea + 12, paddingHorizontal: screenLayout.horizontalPadding }}>{back ? <View style={styles.signInHeader}><BackAction iconOnly label={backLabel} onPress={goBack} /><View pointerEvents="none" style={styles.signInBrand}><Brand compact /></View></View> : <Brand />}<LanguageSelector style={{ position: 'absolute', end: screenLayout.horizontalPadding, top: statusArea + 12 }} /></View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
         <ScrollView style={styles.flex} contentContainerStyle={[{ paddingTop: contentTop, paddingHorizontal: screenLayout.horizontalPadding, paddingBottom: Math.max(insets.bottom, signIn ? 112 : 32) }, signIn && styles.signInContent]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
           {signupStep && <SignupProgress step={signupStep} />}
@@ -86,10 +92,11 @@ export function AuthScreen({ children, title, subtitle, layout = 'sign-up', back
 }
 
 export function BackAction({ label = 'Back', onPress, iconOnly = false }: { label?: string; onPress: () => void; iconOnly?: boolean }) {
-  if (iconOnly) return <BackButton label={label === 'Back' ? 'Go back' : label} onPress={onPress} />;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label === 'Back' ? 'Go back' : label} onPress={onPress} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+  const t = useCopy();
+  if (iconOnly) return <BackButton label={label === 'Back' ? t("Go back") : label} onPress={onPress} />;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label === 'Back' ? t("Go back") : label} onPress={onPress} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
     <Image source={require('../../../../assets/brand/auth-back.svg')} style={{ width: 18, height: 18 }} accessible={false} />
-    <Copy weight="bold">{label}</Copy>
+    <Copy weight="bold">{t(label)}</Copy>
   </Pressable>;
 }
 
@@ -121,16 +128,18 @@ export function TextAction({ children, onPress, disabled = false, label, underli
   </Pressable>;
 }
 
-export function Field({ label, error, hint, password = false, hideLabel = false, embedded = false, required = false, compact = false, style, ...props }: TextInputProps & {
-  label: string; error?: string; hint?: string; password?: boolean; hideLabel?: boolean; embedded?: boolean; required?: boolean; compact?: boolean;
+export function Field({ label, error, hint, password = false, hideLabel = false, embedded = false, required = false, compact = false, ltr = false, style, ...props }: TextInputProps & {
+  label: string; error?: string; hint?: string; password?: boolean; hideLabel?: boolean; embedded?: boolean; required?: boolean; compact?: boolean; ltr?: boolean;
 }) {
+  const { direction, locale, copy } = useLanguage();
+  const inputDirection = ltr || password || ['email-address', 'phone-pad', 'numeric', 'number-pad', 'decimal-pad', 'url'].some(type => type === props.keyboardType) ? 'ltr' : direction;
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   return <View style={[styles.field, compact && { gap: compactFieldLayout.labelGap }]}>
     {!hideLabel && <FieldLabel label={label} required={required} />}
     <View style={[styles.inputWrap, compact && styles.compactFieldWrap, compact && props.multiline && { height: undefined, minHeight: 88 }, embedded && styles.embeddedInput, focused && styles.focused, error && styles.invalid]}>
-      <TextInput aria-required={required || undefined} accessibilityLabel={label} accessibilityHint={error ?? hint} placeholderTextColor={password ? colors.fieldInk : colors.placeholder} selectionColor={colors.ink} autoCapitalize="none" autoCorrect={false} {...props} secureTextEntry={password && !visible} onFocus={event => { setFocused(true); props.onFocus?.(event); }} onBlur={event => { setFocused(false); props.onBlur?.(event); }} style={[styles.input, compact && styles.compactFieldInput, compact && props.multiline && { minHeight: 88, height: undefined, textAlignVertical: 'top' }, password && { paddingRight: 12 }, style]} />
-      {password && <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide ' + label.toLowerCase() : 'Show ' + label.toLowerCase()} onPress={() => setVisible(!visible)} style={styles.eye}>
+      <TextInput {...(Platform.OS === 'web' ? { dir: inputDirection } : {})} aria-required={required || undefined} accessibilityLabel={label} accessibilityHint={copy(error ?? hint)} placeholderTextColor={password ? colors.fieldInk : colors.placeholder} selectionColor={colors.ink} autoCapitalize="none" autoCorrect={false} {...props} secureTextEntry={password && !visible} onFocus={event => { setFocused(true); props.onFocus?.(event); }} onBlur={event => { setFocused(false); props.onBlur?.(event); }} style={[styles.input, compact && styles.compactFieldInput, compact && props.multiline && { minHeight: 88, height: undefined, textAlignVertical: 'top' }, password && { paddingEnd: 12 }, style, { ...(Platform.OS !== 'web' ? { direction: inputDirection } : {}), writingDirection: inputDirection, textAlign: inputDirection === 'rtl' ? 'right' : 'left', ...(locale === 'en' ? {} : { fontFamily: localeFont(locale) }) }]} />
+      {password && <Pressable accessibilityRole="button" accessibilityLabel={locale === 'en' ? (visible ? 'Hide ' : 'Show ') + label.toLowerCase() : copy(visible ? 'Hide password' : 'Show password')} onPress={() => setVisible(!visible)} style={styles.eye}>
         {visible ? <Icon name="eye-off" size={20} color={colors.placeholder} strokeWidth={1.4} /> : <Image source={require('../../../../assets/brand/auth-eye.svg')} style={{ width: 44, height: 44 }} accessible={false} />}
       </Pressable>}
     </View>
@@ -139,13 +148,15 @@ export function Field({ label, error, hint, password = false, hideLabel = false,
 }
 
 export function FieldError({ message }: { message?: string }) {
-  return message ? <Copy accessibilityRole="alert" tone="error" style={styles.hint}>{message}</Copy> : null;
+  const t = useCopy();
+  return message ? <Copy accessibilityRole="alert" tone="error" style={styles.hint}>{t(message)}</Copy> : null;
 }
 
 export function AccountSwitch({ value, onChange }: { value: AccountRole; onChange: (value: AccountRole) => void }) {
-  return <View style={styles.roleSwitch} accessibilityRole="tablist" accessibilityLabel="Account type">
+  const t = useCopy();
+  return <View style={styles.roleSwitch} accessibilityRole="tablist" accessibilityLabel={t("Account type")}>
     {(['customer', 'freelancer'] as const).map(role => <Pressable key={role} accessibilityRole="tab" accessibilityState={{ selected: value === role }} aria-selected={value === role} onPress={() => onChange(role)} style={({ pressed }) => [styles.roleTab, value === role && styles.roleSelected, pressed && styles.pressed]}>
-      <Copy weight="bold" style={{ color: value === role ? colors.surface : colors.ink }}>{role === 'customer' ? 'Customer' : 'Freelancer'}</Copy>
+      <Copy weight="bold" style={{ color: value === role ? colors.surface : colors.ink }}>{role === 'customer' ? t("Customer") : t("Freelancer")}</Copy>
     </Pressable>)}
   </View>;
 }
@@ -158,6 +169,8 @@ export type SelectOption = { value: string; label: string; icon?: ReactNode };
 export function SelectField({ label, value, options, onChange, error, placeholder = 'Select an option', valueTone = 'fieldInk', disabled = false, searchable = false, hideLabel = false, displayValue, embedded = false, showSelectedIcon = true, required = false, variant = 'field', presentation = 'sheet', compact = false }: {
   compact?: boolean; presentation?: 'sheet' | 'inline'; variant?: 'field' | 'filter'; disabled?: boolean; label: string; value: string; options: (string | SelectOption)[]; onChange: (value: string) => void; error?: string; placeholder?: string; valueTone?: 'fieldInk' | 'placeholder'; searchable?: boolean; hideLabel?: boolean; displayValue?: string; embedded?: boolean; showSelectedIcon?: boolean; required?: boolean;
 }) {
+  const t = useCopy();
+  placeholder = t(placeholder);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const choices: SelectOption[] = options.map(option => typeof option === 'string' ? { value: option, label: option } : option);
@@ -172,17 +185,17 @@ export function SelectField({ label, value, options, onChange, error, placeholde
     </FieldButton>
     <FieldError message={error} />
     {presentation === 'inline' && open && <View testID="inline-choices" accessibilityRole="radiogroup" accessibilityLabel={label + ' choices'} style={styles.inlineChoices}>
-      {searchable && <View style={{ padding: 8 }}><Field label={'Search ' + label.toLowerCase()} hideLabel placeholder="Search" value={search} onChangeText={setSearch} /></View>}
+      {searchable && <View style={{ padding: 8 }}><Field label={t('Search choices')} hideLabel placeholder={t("Search")} value={search} onChangeText={setSearch} /></View>}
       <ScrollView testID="inline-options" nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} style={{ maxHeight: 180 }}>
-        {!filtered.length && <Copy tone="muted" style={{ padding: 12, textAlign: 'center' }}>No matches found.</Copy>}
+        {!filtered.length && <Copy tone="muted" style={{ padding: 12, textAlign: 'center' }}>{t("No matches found.")}</Copy>}
         {filtered.map(item => <Pressable key={item.value} accessibilityRole="radio" accessibilityLabel={item.label} accessibilityState={{ checked: item.value === value }} aria-checked={item.value === value} disabled={disabled} onPress={() => { onChange(item.value); setOpen(false); }} style={styles.inlineOption}><Copy weight={item.value === value ? 'bold' : 'regular'} style={{ flex: 1 }}>{item.label}</Copy>{item.value === value && <Icon name="check" size={18} />}</Pressable>)}
       </ScrollView>
     </View>}
     <SelectionSheet visible={presentation === 'sheet' && open} searchable={searchable} onClose={() => setOpen(false)}>
-          <View style={styles.sheetHeader}><Copy weight="bold" style={{ flex: 1, fontSize: 18, lineHeight: 26 }}>{label}</Copy><Pressable accessibilityRole="button" accessibilityLabel="Close choices" onPress={() => setOpen(false)} style={styles.close}><Icon name="close" /></Pressable></View>
-          {searchable && <Field label={'Search ' + label.toLowerCase()} hideLabel placeholder="Search" value={search} onChangeText={setSearch} autoComplete="off" />}
+          <View style={styles.sheetHeader}><Copy weight="bold" style={{ flex: 1, fontSize: 18, lineHeight: 26 }}>{label}</Copy><Pressable accessibilityRole="button" accessibilityLabel={t("Close choices")} onPress={() => setOpen(false)} style={styles.close}><Icon name="close" /></Pressable></View>
+          {searchable && <Field label={t('Search choices')} hideLabel placeholder={t("Search")} value={search} onChangeText={setSearch} autoComplete="off" />}
           <FlatList testID="select-options" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} data={filtered} keyExtractor={option => option.value} extraData={value} keyboardShouldPersistTaps="handled" initialNumToRender={12} style={{ flexGrow: 0, marginTop: searchable ? 8 : 0 }}
-            ListEmptyComponent={<Copy tone="muted" style={{ paddingVertical: 20, textAlign: 'center' }}>No matches found.</Copy>}
+            ListEmptyComponent={<Copy tone="muted" style={{ paddingVertical: 20, textAlign: 'center' }}>{t("No matches found.")}</Copy>}
             renderItem={({ item }) => <Pressable accessibilityRole="radio" accessibilityState={{ checked: item.value === value }} aria-checked={item.value === value} disabled={disabled} onPress={() => { onChange(item.value); setOpen(false); }} style={styles.option}>
               {item.icon}
               <Copy weight={item.value === value ? 'semibold' : 'regular'} style={[styles.flex, { fontSize: 14, lineHeight: 20 }]}>{item.label}</Copy>{item.value === value && <Icon name="check" size={18} />}
@@ -192,7 +205,8 @@ export function SelectField({ label, value, options, onChange, error, placeholde
 }
 
 export function AuthSkeleton() {
-  return <View style={styles.screen} accessibilityLabel="Preparing your screen" accessibilityState={{ busy: true }} aria-busy>
+  const t = useCopy();
+  return <View style={styles.screen} accessibilityLabel={t("Preparing your screen")} accessibilityState={{ busy: true }} aria-busy>
     <SafeAreaView style={styles.skeletonWrap}>
       <View style={[styles.skeleton, { width: 189, height: 44, marginBottom: 72 }]} />
       <View style={[styles.skeleton, { width: '80%', height: 41 }]} />

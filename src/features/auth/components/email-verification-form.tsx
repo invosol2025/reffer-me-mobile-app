@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { StyleSheet, View } from 'react-native';
 import { colors, spacing } from '../theme';
 import { Button, Copy, FieldError, TextAction } from './ui';
@@ -20,25 +21,26 @@ type Props = {
 };
 
 export function EmailVerificationForm({ email, code, onChange, onVerify, onResend, onChangeEmail, remaining, verified, busy, error, verifyLabel }: Props) {
+  const t = useCopy();
   return <View style={styles.form}>
     <View style={styles.recipient}>
       <View style={styles.mailIcon}><Icon name="mail" size={22} /></View>
       <View style={styles.recipientText}>
-        <Copy tone="muted" style={styles.caption}>Enter the 6-digit code sent to</Copy>
-        <Copy weight="semibold" style={styles.email}>{email || 'your email'}</Copy>
+        <Copy tone="muted" style={styles.caption}>{t("Enter the 6-digit code sent to")}</Copy>
+        <Copy weight="semibold" style={styles.email}>{email || t("your email")}</Copy>
       </View>
     </View>
-    <VerificationCard title={verified ? undefined : 'Verification code'}>
+    <VerificationCard title={verified ? undefined : t("Verification code")}>
       {verified ? <View style={styles.success}>
         <View style={styles.mailIcon}><Icon name="check" size={22} /></View>
-        <Copy weight="semibold">Your email is verified.</Copy>
+        <Copy weight="semibold">{t("Your email is verified.")}</Copy>
       </View> : <CodeInput appearance="outlined" value={code} onChange={onChange} onSubmit={onVerify} disabled={busy} error={error} />}
       {verified && <FieldError message={error} />}
       <View style={styles.actions}>
-        <TextAction disabled={busy} onPress={onChangeEmail}>Change email</TextAction>
-        {!verified && <TextAction disabled={remaining > 0 || busy} onPress={onResend}>{remaining > 0 ? `Resend code (${remaining}s)` : 'Resend code'}</TextAction>}
+        <TextAction disabled={busy} onPress={onChangeEmail}>{t("Change email")}</TextAction>
+        {!verified && <TextAction disabled={remaining > 0 || busy} onPress={onResend}>{remaining > 0 ? t("Resend code ({value1}s)", { value1: remaining }) : t("Resend code")}</TextAction>}
       </View>
-      <Button label={verifyLabel ?? (verified ? 'Submit for approval' : 'Verify and submit')} loading={busy} onPress={onVerify} />
+      <Button label={t(verifyLabel ?? (verified ? 'Submit for approval' : 'Verify and submit'))} loading={busy} onPress={onVerify} />
     </VerificationCard>
   </View>;
 }

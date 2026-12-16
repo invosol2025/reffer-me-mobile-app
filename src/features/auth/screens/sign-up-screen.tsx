@@ -1,3 +1,4 @@
+import { useCopy } from '@/i18n/provider';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { useAuthAction } from '../use-auth-action';
@@ -10,6 +11,7 @@ import { validCountryCity } from '../locations';
 import { isEmail, isPhone, validatePasswords, type FormErrors } from '../validation';
 
 export default function SignUpScreen() {
+  const t = useCopy();
   const { role, contact, setContact, startSignup, session } = useAuth();
   const action = useAuthAction();
   const navigate = useAuthNavigation();
@@ -37,18 +39,18 @@ export default function SignUpScreen() {
       navigate(role === 'customer' ? '/auth/business-details' : '/auth/identity');
     });
   }
-  return <AuthScreen signupStep={1} layout="sign-up" title="Your details" subtitle={role === 'customer' ? 'Enter your details to get started.' : 'Start your freelancer application.'}>
+  return <AuthScreen signupStep={1} layout="sign-up" title={t("Your details")} subtitle={role === 'customer' ? t("Enter your details to get started.") : t("Start your freelancer application.")}>
     <FormFields>
-    <Field required editable={!action.busy} label="Full name" placeholder="Enter full name" autoCapitalize="words" autoComplete="name" value={contact.name} onChangeText={v => update('name', v)} error={errors.name} maxLength={150} />
-    <Field required editable={!action.busy} label="Email address" placeholder="Enter your email" keyboardType="email-address" autoComplete="email" value={contact.email} onChangeText={v => update('email', v)} error={errors.email} maxLength={254} />
-    <PhoneField required label="Mobile number" value={contact.mobile} onChange={v => update('mobile', v)} error={errors.mobile} disabled={action.busy} />
-    <PhoneField label="WhatsApp number" value={contact.whatsapp} onChange={v => update('whatsapp', v)} error={errors.whatsapp} disabled={action.busy} />
+    <Field required editable={!action.busy} label={t("Full name")} placeholder={t("Enter full name")} autoCapitalize="words" autoComplete="name" value={contact.name} onChangeText={v => update('name', v)} error={errors.name} maxLength={150} />
+    <Field required editable={!action.busy} label={t("Email address")} placeholder={t("Enter your email")} keyboardType="email-address" autoComplete="email" value={contact.email} onChangeText={v => update('email', v)} error={errors.email} maxLength={254} />
+    <PhoneField required label={t("Mobile number")} value={contact.mobile} onChange={v => update('mobile', v)} error={errors.mobile} disabled={action.busy} />
+    <PhoneField label={t("WhatsApp number")} value={contact.whatsapp} onChange={v => update('whatsapp', v)} error={errors.whatsapp} disabled={action.busy} />
     {role === 'freelancer' && <LocationFields value={{ country: contact.countryCode, city: contact.city }} disabled={action.busy} errors={errors}
       onChange={value => { setContact({ ...contact, countryCode: value.country, city: value.city }); setErrors(e => ({ ...e, city: undefined, country: undefined })); }} />}
-    <Field required editable={!action.busy} label="New password" placeholder="Enter new password" password autoComplete="new-password" textContentType="newPassword" value={password} onChangeText={v => { setPassword(v); setErrors(e => ({ ...e, password: undefined })); }} error={errors.password} />
-    <Field required editable={!action.busy} label="Confirm password" placeholder="Enter confirm password" password autoComplete="new-password" textContentType="newPassword" value={confirmation} onChangeText={v => { setConfirmation(v); setErrors(e => ({ ...e, confirmation: undefined })); }} error={errors.confirmation} onSubmitEditing={submit} returnKeyType="go" />
+    <Field required editable={!action.busy} label={t("New password")} placeholder={t("Enter new password")} password autoComplete="new-password" textContentType="newPassword" value={password} onChangeText={v => { setPassword(v); setErrors(e => ({ ...e, password: undefined })); }} error={errors.password} />
+    <Field required editable={!action.busy} label={t("Confirm password")} placeholder={t("Enter confirm password")} password autoComplete="new-password" textContentType="newPassword" value={confirmation} onChangeText={v => { setConfirmation(v); setErrors(e => ({ ...e, confirmation: undefined })); }} error={errors.confirmation} onSubmitEditing={submit} returnKeyType="go" />
     </FormFields>
     <FieldError message={action.error} />
-    <Button label="Continue" loading={action.busy} onPress={submit} />
+    <Button label={t("Continue")} loading={action.busy} onPress={submit} />
   </AuthScreen>;
 }
