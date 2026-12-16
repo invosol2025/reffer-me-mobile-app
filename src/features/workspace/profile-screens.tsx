@@ -1,6 +1,5 @@
 import { City } from 'country-state-city';
 import * as DocumentPicker from 'expo-document-picker';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { PayoutFields } from '../auth/components/payout-fields';
@@ -11,7 +10,9 @@ import { colors } from '../auth/theme';
 import { emptyPayout, normalizedPayout, payoutErrors, type PayoutAccount, type PayoutDetails } from '../auth/payout-details';
 import { AddAction, Card, Dialog, Glyph, Empty, Muted, RequestError, Section, Skeleton, Success, Tag, TextLink, Workspace, s } from './components';
 import { command, useCommand, useResource } from './data';
-import { initials, type Profile, type Reference, type Role } from './domain';
+import { ProfilePhoto } from './profile-photo';
+import { api, uploadDocument } from '../auth/api';
+import { type Profile, type Reference, type Role } from './domain';
 
 type Preferences = { preferredCategories: string[]; preferredCities: string[]; countryCode?: string };
 export function SettingsScreen() {
@@ -71,7 +72,6 @@ export function ProfileScreen({ role }: { role: Role }) {
   const [notifications, setNotifications] = useState<boolean>();
   const [saved, setSaved] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
-  const [photo, setPhoto] = useState<string>();
   const p = resource.data;
   const busy = action.busy;
   const normalizedMobile = (mobile ?? p?.mobile ?? '').replace(/[\s()-]/g, '');
@@ -87,15 +87,15 @@ export function ProfileScreen({ role }: { role: Role }) {
   }
   return <Workspace role={role} title={role === 'customer' ? 'Your profile' : 'Profile'} active={role === 'customer' ? 'overview' : 'settings'} footerDivider={false} footer={<Button label="Save changes" compact variant="primary" disabled={!p || !dirty || busy} loading={action.busy} onPress={save} />}>
     <RequestError message={resource.error || action.error} onRetry={() => { void resource.reload(); }} />
-    {!p ? <Skeleton /> : <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Update profile photo" onPress={() => setPhotoOpen(true)} style={{ width: 88, height: 88, borderRadius: 44, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft, overflow: 'hidden' }}>{photo ? <Image source={{ uri: photo }} style={{ width: 88, height: 88 }} contentFit="cover" /> : <Copy weight="bold" style={{ fontSize: 28 }}>{initials(name ?? p.fullName)}</Copy>}</Pressable>
+    {!p ? (resource.loading ? <Skeleton /> : null) : <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Update profile photo" disabled={busy} onPress={() => setPhotoOpen(true)} style={{ alignSelf: 'center' }}><ProfilePhoto name={name ?? p.fullName} fileId={p.photoFileId} /></Pressable>
       {role === 'customer' && <View style={{ alignItems: 'center', gap: 4 }}><Copy weight="bold">{p.fullName}</Copy><Muted>{p.companyName} · Customer</Muted></View>}
       <Field required label="Full name" value={name ?? p.fullName} editable={!busy} maxLength={200} error={errors.name} onChangeText={value => { setName(value); setErrors(e => ({ ...e, name: undefined })); }} />
       <Field label={role === 'customer' ? 'Email' : 'Email address'} value={p.email} editable={false} />
       <PhoneField required label="Mobile number" value={mobile ?? p.mobile} error={errors.mobile} disabled={busy} onChange={value => { setMobile(value); setErrors(e => ({ ...e, mobile: undefined })); }} />
       {role === 'customer' ? <><Field label="Company" value={p.companyName ?? ''} editable={false} /><Card><View style={s.row}><Copy weight="semibold">Email notifications</Copy><Switch accessibilityLabel="Email notifications" value={notifications ?? p.emailNotifications ?? true} disabled={busy} onValueChange={setNotifications} trackColor={{ true: colors.brand }} /></View><Muted>Receive updates about campaigns and new introductions.</Muted></Card></> : <><Field label="City" value={p.city ?? ''} editable={false} /></>}
     </>}
-    <Dialog visible={photoOpen} title="Update photo" onClose={() => setPhotoOpen(false)}><Muted>Choose a profile photo from your device.</Muted><TextLink onPress={() => { void action.run(async () => { const result = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true }); if (!result.canceled && result.assets[0]) { setPhoto(result.assets[0].uri); } }); }}>Choose a JPG or PNG</TextLink><Muted>Photo preview is available on this screen. Account photo syncing is not available yet.</Muted><FieldError message={action.error} /></Dialog>
+    <Dialog visible={photoOpen} title="Update photo" onClose={() => setPhotoOpen(false)}><Muted>Choose a profile photo from your device.</Muted><TextLink onPress={() => { if (busy) return; void action.run(async () => { const result = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true }); if (!result.canceled && result.assets[0]) { const file = result.assets[0]; if (!file.size || file.size > 2097152 || !['image/jpeg', 'image/png'].includes(file.mimeType ?? '')) throw new Error('Choose a JPG or PNG photo smaller than 2 MB.'); const token = api.current()?.accessToken; if (!token) throw new Error('Please sign in again.'); const id = await uploadDocument({ uri: file.uri, name: file.name, size: file.size, mimeType: file.mimeType }, 'PROFILE_PHOTO', token); resource.setData({ ...p!, photoFileId: id }); setPhotoOpen(false); setSaved(true); } }); }}>Choose a JPG or PNG</TextLink><Muted>JPG or PNG, up to 2 MB. Your photo is saved to your account.</Muted><FieldError message={action.error} /></Dialog>
     <Success customer={role === 'customer'} visible={saved} title="Profile saved" message="Your profile details have been updated." action={role === 'customer' ? 'Back to profile' : 'Done'} onClose={() => setSaved(false)} />
   </Workspace>;
 }

@@ -5,7 +5,7 @@ async function proxy(request: Request) {
   if ((origin && origin !== incoming.origin) || request.headers.get('sec-fetch-site') === 'cross-site') return new Response(null, { status: 403 });
   const prefix = '/api/v1/';
   const path = incoming.pathname.slice(prefix.length);
-  if (!incoming.pathname.startsWith(prefix) || !/^(auth|uploads|files|customer|freelancer|leads|rewards|me|notifications|reference-data)(\/|$)/.test(path) || path.includes('..')) return new Response(null, { status: 404 });
+  if (!incoming.pathname.startsWith(prefix) || !/^(auth|uploads|files|customer|freelancer|leads|rewards|me|notifications|reference-data|workspace)(\/|$)/.test(path) || path.includes('..')) return new Response(null, { status: 404 });
   const upstream = (process.env.MOBILE_API_UPSTREAM_URL || 'http://127.0.0.1:4000/api/v1').replace(/\/+$/, '');
   const headers = new Headers();
   for (const key of ['authorization', 'content-type', 'cookie', 'idempotency-key']) {

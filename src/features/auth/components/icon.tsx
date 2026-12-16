@@ -1,7 +1,7 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { colors } from '../theme';
 
-export type IconName = 'phone' | 'whatsapp' | 'plus' | 'user' | 'log-out' | 'arrow-left' | 'arrow-right' | 'check' | 'eye' | 'eye-off' | 'chevron-down' | 'upload' | 'file' | 'close' | 'shield' | 'briefcase' | 'users' | 'mail' | 'lock' | 'clock';
+export type IconName = 'phone' | 'whatsapp' | 'plus' | 'user' | 'log-out' | 'arrow-left' | 'arrow-right' | 'check' | 'eye' | 'eye-off' | 'chevron-down' | 'upload' | 'file' | 'close' | 'shield' | 'briefcase' | 'users' | 'mail' | 'lock' | 'clock' | 'calendar';
 
 export function Icon({ name, size = 22, color = colors.brand, strokeWidth = 1.8 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
   const paths: Partial<Record<IconName, string>> = {
@@ -23,6 +23,7 @@ export function Icon({ name, size = 22, color = colors.brand, strokeWidth = 1.8 
     mail: 'm3 5 9 7 9-7',
     lock: 'M7 11V7a5 5 0 0 1 10 0v4M12 15v2',
     clock: 'M12 6v6l4 2',
+    calendar: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
   };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

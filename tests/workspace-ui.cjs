@@ -88,6 +88,7 @@ async function main() {
       async function screen(path, heading, capture = true) {
         console.log('Checking', path);
         await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+        await page.getByLabel('Starting Reffer Me',{exact:true}).waitFor({state:'hidden'});
         await page.getByRole('heading', { name: heading, exact: true }).waitFor();
         await page.getByRole('progressbar').waitFor({ state: 'hidden' }).catch(() => {});
         await page.locator('body').evaluate(() => document.fonts.ready);
@@ -95,6 +96,11 @@ async function main() {
         assert((await page.getByRole('heading', {name: heading, exact: true}).evaluate(el => getComputedStyle(el).fontFamily)).includes('Manrope'), `Wrong font on ${path}`);
         await page.getByRole('button', {name:'Open profile menu',exact:true}).waitFor();
         assert.equal(await page.getByRole('button', {name:'Open profile menu',exact:true}).count(), 1, `Duplicate profile menu on ${path}`);
+        const fixedActions = page.getByTestId('workspace-fixed-actions');
+        if (await fixedActions.count()) {
+          const [viewport, footer] = await Promise.all([page.getByTestId('workspace-content-scroll').boundingBox(), fixedActions.boundingBox()]);
+          assert(viewport.y + viewport.height <= footer.y + 1, `Scroll overlaps fixed actions on ${path}`);
+        }
         if (capture) { const file = `${path.replace(/[/?]/g, '-').replace(/^-/, '')}.png`; await page.screenshot({ path: resolve(output, file) }); captures.push(file); }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Overflow on ${path}`);
       }
@@ -177,7 +183,7 @@ async function main() {
         await page.getByRole('heading', { name: 'Reward approved', exact: true }).waitFor();
         await screen('/customer/rewards/1', 'Reward statement');
         await screen('/customer/payments', 'Campaign payments');
-        await screen('/customer/notifications', 'Notifications');
+        await screen('/customer/overview', 'Hello, Sarah');
         await screen('/customer/search?q=workplace', 'Search');
         await page.getByText('Results for “workplace”', { exact: true }).waitFor();
         await screen('/customer/profile', 'Your profile');

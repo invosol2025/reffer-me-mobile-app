@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../auth/api';
 import { errorMessage } from '../auth/api-client';
+import { readRewardStatement, searchCustomer } from './customer-api';
 
 /** Read through the auth client; isolate stale responses when the route changes. */
-const loadResource = <T,>(path: string) => api.authenticated<T>(path);
+const loadResource = <T,>(path: string): Promise<T> => {
+  if (/^\/rewards\/\d+\/statement$/.test(path)) return readRewardStatement(api.authenticated, path) as Promise<T>;
+  if (path.startsWith('/workspace/search?q=')) return searchCustomer(api.authenticated, new URLSearchParams(path.split('?')[1]).get('q') ?? '') as Promise<T>;
+  return api.authenticated<T>(path);
+};
 function useRemote<T>(path: string | null, load: (path: string) => Promise<T>) {
   const [state, setState] = useState<{ path: string | null; data?: T; error: string; loading: boolean }>({ path, error: '', loading: Boolean(path) });
   const epoch = useRef(0);

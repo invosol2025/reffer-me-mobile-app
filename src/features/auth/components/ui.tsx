@@ -5,11 +5,11 @@ import { useState, type PropsWithChildren, type ReactNode } from 'react';
 import {
   ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
-  type TextInputProps, type TextProps,
+  type TextInputProps, type TextProps, type PressableProps,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountRole } from '../auth-context';
-import { colors, fonts, screenLayout } from '../theme';
+import { colors, fonts, screenLayout, compactFieldLayout } from '../theme';
 import { Icon, type IconName } from './icon';
 import { AuthBrandBackground } from './auth-brand-background';
 import { BackButton } from './back-button';
@@ -97,15 +97,18 @@ export function FormFields({ children, gap = 12 }: PropsWithChildren<{ gap?: num
   return <View style={{ gap }}>{children}</View>;
 }
 
-export function Button({ label, onPress, variant = 'primary', disabled = false, loading = false, icon, testID, compact = false, accessibilityLabel }: {
-  label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'brand';
-  disabled?: boolean; loading?: boolean; icon?: IconName; testID?: string; compact?: boolean; accessibilityLabel?: string;
+export function Button({ label, onPress, variant = 'primary', disabled = false, loading = false, icon, testID, compact = false, accessibilityLabel, smallLabel = false, utility = false, row = false }: {
+  label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'brand' | 'danger';
+  disabled?: boolean; loading?: boolean; icon?: IconName; testID?: string; compact?: boolean; accessibilityLabel?: string; smallLabel?: boolean; utility?: boolean; row?: boolean;
 }) {
   const dark = variant === 'brand';
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled: disabled || loading, busy: loading }} aria-disabled={disabled || loading} aria-busy={loading} disabled={disabled || loading} onPress={onPress} style={({ pressed }) => [styles.button, variant === 'secondary' && styles.secondaryButton, dark && styles.brandButton, compact && { height: 50 }, pressed && styles.pressed, disabled && { opacity: 0.55 }]}>
-    {loading ? <ActivityIndicator color={dark ? colors.surface : colors.ink} /> : <>
-      <Copy weight="bold" style={[styles.buttonLabel, dark && { color: colors.surface }]}>{label}</Copy>
-      {icon && <Icon name={icon} size={20} color={dark ? colors.surface : colors.ink} />}
+  const inactive = disabled && !loading;
+  const foreground = inactive ? colors.disabledButtonText : variant === 'danger' ? colors.error : dark ? colors.surface : colors.ink;
+  const pressedColor = variant === 'danger' ? colors.errorSurface : dark ? '#214B3E' : variant === 'secondary' ? '#DBE9DF' : '#C9E35E';
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled: disabled || loading, busy: loading }} aria-disabled={disabled || loading} aria-busy={loading} disabled={disabled || loading} onPress={onPress} style={({ pressed }) => [styles.button, variant === 'secondary' && styles.secondaryButton, dark && styles.brandButton, variant === 'danger' && styles.dangerButton, compact && { minHeight: 50, height: undefined, paddingVertical: 10 }, utility && { minHeight: 44, paddingVertical: 7 }, row && { paddingHorizontal: 10, gap: 4, flexGrow: 1 }, pressed && !disabled && !loading && { backgroundColor: pressedColor }, inactive && { backgroundColor: colors.disabledButton, borderColor: colors.border }]}>
+    {loading ? <ActivityIndicator color={foreground} /> : <>
+      <Copy weight="bold" style={[styles.buttonLabel, { color: foreground, flexShrink: 1, textAlign: 'center' }, (smallLabel || utility || row) && { fontSize: row ? 13 : utility ? 14 : 13, lineHeight: 18 }]}>{label}</Copy>
+      {icon && <Icon name={icon} size={row ? 16 : 20} color={foreground} />}
     </>}
   </Pressable>;
 }
@@ -123,10 +126,10 @@ export function Field({ label, error, hint, password = false, hideLabel = false,
 }) {
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
-  return <View style={[styles.field, compact && { gap: 6 }]}>
+  return <View style={[styles.field, compact && { gap: compactFieldLayout.labelGap }]}>
     {!hideLabel && <FieldLabel label={label} required={required} />}
     <View style={[styles.inputWrap, compact && styles.compactFieldWrap, compact && props.multiline && { height: undefined, minHeight: 88 }, embedded && styles.embeddedInput, focused && styles.focused, error && styles.invalid]}>
-      <TextInput aria-required={required || undefined} accessibilityLabel={label} accessibilityHint={error ?? hint} placeholderTextColor={password ? colors.fieldInk : colors.placeholder} selectionColor={colors.ink} autoCapitalize="none" autoCorrect={false} {...props} secureTextEntry={password && !visible} onFocus={event => { setFocused(true); props.onFocus?.(event); }} onBlur={event => { setFocused(false); props.onBlur?.(event); }} style={[styles.input, compact && styles.compactFieldInput, compact && props.multiline && { height: 88, textAlignVertical: 'top' }, password && { paddingRight: 12 }, style]} />
+      <TextInput aria-required={required || undefined} accessibilityLabel={label} accessibilityHint={error ?? hint} placeholderTextColor={password ? colors.fieldInk : colors.placeholder} selectionColor={colors.ink} autoCapitalize="none" autoCorrect={false} {...props} secureTextEntry={password && !visible} onFocus={event => { setFocused(true); props.onFocus?.(event); }} onBlur={event => { setFocused(false); props.onBlur?.(event); }} style={[styles.input, compact && styles.compactFieldInput, compact && props.multiline && { minHeight: 88, height: undefined, textAlignVertical: 'top' }, password && { paddingRight: 12 }, style]} />
       {password && <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide ' + label.toLowerCase() : 'Show ' + label.toLowerCase()} onPress={() => setVisible(!visible)} style={styles.eye}>
         {visible ? <Icon name="eye-off" size={20} color={colors.placeholder} strokeWidth={1.4} /> : <Image source={require('../../../../assets/brand/auth-eye.svg')} style={{ width: 44, height: 44 }} accessible={false} />}
       </Pressable>}
@@ -147,6 +150,10 @@ export function AccountSwitch({ value, onChange }: { value: AccountRole; onChang
   </View>;
 }
 
+export function FieldButton({ compact = false, invalid = false, style, ...props }: PressableProps & { compact?: boolean; invalid?: boolean }) {
+  return <Pressable {...props} style={state => [styles.inputWrap, compact && styles.compactFieldWrap, invalid && styles.invalid, typeof style === 'function' ? style(state) : style]} />;
+}
+
 export type SelectOption = { value: string; label: string; icon?: ReactNode };
 export function SelectField({ label, value, options, onChange, error, placeholder = 'Select an option', valueTone = 'fieldInk', disabled = false, searchable = false, hideLabel = false, displayValue, embedded = false, showSelectedIcon = true, required = false, variant = 'field', presentation = 'sheet', compact = false }: {
   compact?: boolean; presentation?: 'sheet' | 'inline'; variant?: 'field' | 'filter'; disabled?: boolean; label: string; value: string; options: (string | SelectOption)[]; onChange: (value: string) => void; error?: string; placeholder?: string; valueTone?: 'fieldInk' | 'placeholder'; searchable?: boolean; hideLabel?: boolean; displayValue?: string; embedded?: boolean; showSelectedIcon?: boolean; required?: boolean;
@@ -156,13 +163,13 @@ export function SelectField({ label, value, options, onChange, error, placeholde
   const choices: SelectOption[] = options.map(option => typeof option === 'string' ? { value: option, label: option } : option);
   const selected = choices.find(option => option.value === value);
   const filtered = choices.filter(option => `${option.label} ${option.value}`.toLowerCase().includes(search.trim().toLowerCase()));
-  return <View style={[styles.field, compact && { gap: 6 }]}>
+  return <View style={[styles.field, compact && { gap: compactFieldLayout.labelGap }]}>
     {!hideLabel && variant !== 'filter' && <FieldLabel label={label} required={required} />}
-    <Pressable accessibilityRole="button" accessibilityLabel={label + ': ' + (selected?.label || value || placeholder)} aria-required={required || undefined} disabled={disabled} accessibilityState={{ disabled, expanded: open }} aria-expanded={open} onPress={() => { setSearch(''); setOpen(presentation === 'inline' ? !open : true); }} style={[styles.inputWrap, styles.select, styles.compactFieldWrap, variant === 'filter' && styles.filterSelect, variant === 'filter' && Boolean(value) && { borderColor: colors.brand }, embedded && styles.embeddedInput, embedded && { paddingLeft: 10, paddingRight: 6 }, error && styles.invalid]}>
+    <FieldButton compact invalid={Boolean(error)} accessibilityRole="button" accessibilityLabel={label + ': ' + (selected?.label || value || placeholder)} aria-required={required || undefined} disabled={disabled} accessibilityState={{ disabled, expanded: open }} aria-expanded={open} onPress={() => { setSearch(''); setOpen(presentation === 'inline' ? !open : true); }} style={[styles.select, compact && { paddingHorizontal: compactFieldLayout.paddingHorizontal }, variant === 'filter' && styles.filterSelect, variant === 'filter' && Boolean(value) && { borderColor: colors.brand }, embedded && styles.embeddedInput, embedded && { paddingLeft: 10, paddingRight: 6 }, error && styles.invalid]}>
       {showSelectedIcon && selected?.icon && <View style={{ marginRight: embedded ? 4 : 6 }}>{selected.icon}</View>}
       <Copy numberOfLines={1} style={{ ...(embedded ? { flexShrink: 1 } : { flex: 1 }), fontSize: variant === 'filter' ? 13 : 15, lineHeight: variant === 'filter' ? 20 : 22, color: variant === 'filter' ? colors.brand : value ? colors[valueTone] : colors.placeholder }}>{displayValue ?? selected?.label ?? (value || placeholder)}</Copy>
       <View testID="dropdown-chevron" style={{ marginLeft: embedded ? 4 : 8 }}><Icon name="chevron-down" size={variant === 'filter' ? 16 : 18} color={variant === 'filter' ? colors.brand : colors.placeholder} /></View>
-    </Pressable>
+    </FieldButton>
     <FieldError message={error} />
     {presentation === 'inline' && open && <View testID="inline-choices" accessibilityRole="radiogroup" accessibilityLabel={label + ' choices'} style={styles.inlineChoices}>
       {searchable && <View style={{ padding: 8 }}><Field label={'Search ' + label.toLowerCase()} hideLabel placeholder="Search" value={search} onChangeText={setSearch} /></View>}
@@ -203,16 +210,16 @@ const styles = StyleSheet.create({
   heading: { gap: 8, marginTop: 20, marginBottom: 20 }, title: { fontSize: 30, lineHeight: 41 }, subtitle: { fontSize: 14, lineHeight: 19 },
   signInHeader: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 12 }, signInBrand: { height: 44, justifyContent: 'center' }, compactLogo: { width: 158, height: 37 },
   signInContent: { flexGrow: 1, justifyContent: 'center', paddingTop: 32 }, signInHeading: { marginTop: 0, marginBottom: 20 }, signInTitle: { fontSize: 30, lineHeight: 41 }, signInSubtitle: { fontSize: 15, lineHeight: 20 }, footer: { marginTop: 22 },
-  button: { height: 52, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  buttonLabel: { fontSize: 16, lineHeight: 22 }, secondaryButton: { backgroundColor: colors.soft }, brandButton: { backgroundColor: colors.dark }, pressed: { opacity: 0.75 },
+  button: { minHeight: 52, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  buttonLabel: { fontSize: 16, lineHeight: 22 }, secondaryButton: { backgroundColor: colors.soft }, brandButton: { backgroundColor: colors.dark }, dangerButton: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.error }, pressed: { opacity: 0.75 },
   textAction: { alignSelf: 'flex-start' }, field: { gap: 8 }, label: { fontSize: 14, lineHeight: 20, color: colors.fieldInk },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: colors.fieldBorder, backgroundColor: colors.surface },
   embeddedInput: { height: 50, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
-  input: { flex: 1, minWidth: 0, height: 50, paddingHorizontal: 16, paddingVertical: 13, color: colors.fieldInk, fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, includeFontPadding: false, borderRadius: 12, ...Platform.select({ web: { outlineWidth: 0 } as object }) },
+  input: { flex: 1, minWidth: 0, minHeight: 50, paddingHorizontal: 16, paddingVertical: 13, color: colors.fieldInk, fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, includeFontPadding: false, borderRadius: 12, ...Platform.select({ web: { outlineWidth: 0 } as object }) },
   focused: { borderColor: colors.brand }, invalid: { borderColor: colors.error }, eye: { width: 44, height: 44, marginRight: 4, alignItems: 'center', justifyContent: 'center' }, hint: { fontSize: 12, lineHeight: 18 },
   roleSwitch: { height: 52, padding: 5, backgroundColor: colors.soft, borderRadius: 16, flexDirection: 'row', gap: 2 }, roleTab: { flex: 1, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, roleSelected: { backgroundColor: colors.dark },
-  compactFieldWrap: { height: 48, borderRadius: 10, borderColor: '#E5EEEA' },
-  compactFieldInput: { height: 46, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, lineHeight: 22, borderRadius: 10 },
+  compactFieldWrap: { minHeight: compactFieldLayout.height, borderRadius: compactFieldLayout.radius, borderColor: compactFieldLayout.borderColor },
+  compactFieldInput: { minHeight: compactFieldLayout.height - 2, paddingHorizontal: compactFieldLayout.paddingHorizontal, paddingVertical: 11, fontSize: compactFieldLayout.fontSize, lineHeight: compactFieldLayout.lineHeight, borderRadius: compactFieldLayout.radius },
   inlineChoices: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.surface },
   inlineOption: { minHeight: 44, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
   filterSelect: { height: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.surface },

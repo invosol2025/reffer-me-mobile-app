@@ -1,8 +1,9 @@
+import { CampaignCounts, CampaignMetric } from './customer-campaign-components';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAuth, type Upload } from '../auth/auth-context';
-import { api, apiBaseUrl, uploadDocument } from '../auth/api';
+import { api, uploadDocument } from '../auth/api';
 import { campaignChoices, filterCampaign, filterStage, LeadFilters } from './lead-filters';
 import { saveDownload } from './downloads';
 import { Copy, Button, Field, SelectField, FieldError } from '../auth/components/ui';
@@ -11,7 +12,7 @@ import { SelectionSheet } from '../auth/components/selection-sheet';
 import { Icon } from '../auth/components/icon';
 import { colors } from '../auth/theme';
 import { isEmail } from '../auth/validation';
-import { ActionIcon, Badge, CampaignCard, Card, ContentSection, Check, Dialog, Empty, WorkspaceBanner, LeadRow, Metric, Muted, RequestError, Search, Section, Skeleton, Success, TextLink, Workspace, go, s } from './components';
+import { ActionIcon, Badge, CampaignCard, Card, ContentSection, Check, Dialog, Empty, WorkspaceBanner, LeadRow, Muted, RequestError, Search, Section, Skeleton, Success, TextLink, Workspace, go, s } from './components';
 import { command, requestKey, useCollection, useCommand, useResource } from './data';
 import { date, label, money, reward, stages, type Campaign, type CustomField, type Lead, type Reward, type Wallet, type Withdrawal } from './domain';
 import type { PayoutAccount } from '../auth/payout-details';
@@ -36,8 +37,8 @@ export function FreelancerCampaignsScreen({ saved = false }: { saved?: boolean }
     <SelectionSheet visible={filterOpen} onClose={() => setFilterOpen(false)}>
       <View style={[s.row, { marginBottom: 20 }]}><Copy accessibilityRole="header" weight="bold" style={{ flex: 1, fontSize: 22, lineHeight: 30 }}>Filter campaigns</Copy><ActionIcon label="Close filters" onPress={() => setFilterOpen(false)}><Icon name="close" /></ActionIcon></View>
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 18 }}>
-      <SelectField presentation="inline" searchable={new Set(campaigns.data?.map(c => c.category)).size > 5} label="Industry" value={category} options={[{ value: '', label: 'All industries' }, ...Array.from(new Set(campaigns.data?.map(c => c.category).filter(Boolean) ?? [])).map(c => ({ value: c!, label: label(c) }))]} onChange={setCategory} />
-      <SelectField presentation="inline" searchable={new Set(campaigns.data?.map(c => c.region)).size > 5} label="City" value={city} options={[{ value: '', label: 'All cities' }, ...Array.from(new Set(campaigns.data?.map(c => c.region).filter(Boolean) ?? [])).map(c => ({ value: c!, label: c! }))]} onChange={setCity} />
+      <SelectField compact presentation="inline" searchable={new Set(campaigns.data?.map(c => c.category)).size > 5} label="Industry" value={category} options={[{ value: '', label: 'All industries' }, ...Array.from(new Set(campaigns.data?.map(c => c.category).filter(Boolean) ?? [])).map(c => ({ value: c!, label: label(c) }))]} onChange={setCategory} />
+      <SelectField compact presentation="inline" searchable={new Set(campaigns.data?.map(c => c.region)).size > 5} label="City" value={city} options={[{ value: '', label: 'All cities' }, ...Array.from(new Set(campaigns.data?.map(c => c.region).filter(Boolean) ?? [])).map(c => ({ value: c!, label: c! }))]} onChange={setCity} />
       </ScrollView>
       <View style={[s.row, { marginTop: 20 }]}><TextLink onPress={() => { setCategory(''); setCity(''); setSearch(''); }}>Clear filters</TextLink><View style={{ flex: 1 }}><Button label="Show campaigns" compact variant="primary" onPress={() => setFilterOpen(false)} /></View></View>
     </SelectionSheet>
@@ -52,7 +53,7 @@ export function FreelancerCampaignDetailScreen() {
   return <Workspace role="freelancer" title="Campaign details" active="discover" footerDivider={false} footer={c && !c.restricted && <Button compact variant="primary" label="Add a lead" disabled={c.unavailable || c.capabilities?.introduceLead === false} onPress={() => go(`/freelancer/campaigns/${id}/add-lead`)} />}>
     <RequestError message={resource.error || action.error} onRetry={() => { void resource.reload(); }} />
     {!c && resource.loading ? <Skeleton /> : c && <>
-      <WorkspaceBanner eyebrow={`${c.companyName ?? ''} / ${label(c.category)}`.toUpperCase()} title={c.name ?? 'Campaign unavailable'} subtitle={`${c.region || 'UAE'} · ${label(c.category)}`} />
+      <WorkspaceBanner compact eyebrow={`${c.companyName ?? ''} / ${label(c.category)}`.toUpperCase()} title={c.name ?? 'Campaign unavailable'} subtitle={`${c.region || 'UAE'} · ${label(c.category)}`} />
       {c.restricted || c.unavailable ? <Empty title="This campaign is currently unavailable." /> : <>
         <View style={s.detailSections}>
           <ContentSection title="Referral Reward"><Copy weight="bold" style={{ fontSize: 24, lineHeight: 32, color: colors.brand }}>{reward(c)}</Copy><Muted>{c.calculationBasis || 'Per successfully closed referral'}</Muted></ContentSection>
@@ -69,12 +70,8 @@ export async function openResource(id: number, name = `document-${id}.pdf`) {
   const url = result.url || result.downloadUrl;
   if (!url) throw new Error('The file link is unavailable.');
   if (!url.startsWith('/api/v1/files/')) throw new Error('The server returned an invalid file link.');
-  const downloadUrl = apiBaseUrl.replace(/\/api\/v1$/, '') + url;
-  const fetchFile = () => fetch(downloadUrl, { headers: { Authorization: `Bearer ${api.current()?.accessToken ?? ''}` }, credentials: 'include' });
-  let response = await fetchFile();
-  if (response.status === 401) { await api.refresh(); response = await fetchFile(); }
-  if (!response.ok) throw new Error('The document could not be downloaded. Please try again.');
-  await saveDownload(new Uint8Array(await response.arrayBuffer()), response.headers.get('content-type') || 'application/pdf', name);
+  const resultFile = await api.download(url.slice('/api/v1'.length));
+  await saveDownload(resultFile.bytes, resultFile.mime, name);
 }
 function CustomAnswer({ field, value, onChange, compact = false }: { field: CustomField; value: unknown; onChange: (value: unknown) => void; compact?: boolean }) {
   if (field.fieldType === 'BOOLEAN') return <Check label={field.label + (field.required ? ' *' : '')} checked={value === true} onChange={onChange} />;
@@ -141,8 +138,8 @@ export function LeadsScreen({ role = 'freelancer', campaignId }: { role?: 'custo
   const rows = (leads.data ?? []).filter(l => !l.deletedAt && (!stage || stage === l.stage) && (!campaign || String(l.campaignId) === campaign));
   const campaignOptions = Array.from(new Map((leads.data ?? []).map(l => [l.campaignId, { value: String(l.campaignId), label: l.campaignName || `Campaign ${l.campaignId}` }])).values());
   return <Workspace role={role} title={role === 'customer' ? 'Lead pipeline' : 'My leads'} active="leads" onRefresh={() => { void leads.reload(); }} refreshing={leads.loading && Boolean(leads.data)}>
-    {role === 'freelancer' ? <WorkspaceBanner eyebrow="REFERRAL ACTIVITY" title={`${leads.data?.filter(l => !l.deletedAt).length ?? 0} introductions`} subtitle="Track the progress of each referral." /> : <View style={s.metricsRow}><Metric label="Open leads" value={String((leads.data ?? []).filter(l => !l.deletedAt && !['WON', 'LOST'].includes(l.stage)).length).padStart(2, '0')} hint="Across your campaigns" /><Metric label="Closed this month" value={String((leads.data ?? []).filter(l => !l.deletedAt && l.stage === 'WON' && l.wonAt && new Date(l.wonAt).toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Dubai' }) === new Date().toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Dubai' })).length).padStart(2, '0')} hint="Successful introductions" /></View>}
-    {role === 'freelancer' ? <LeadFilters stage={stage} campaign={campaign} campaigns={campaignChoices(leads.data ?? [])} loading={!leads.data} error={leads.error} onRetry={() => { void leads.reload(); }} initiallyOpen={params.filters === 'open'} onClose={() => router.setParams({ filters: undefined })} onApply={(stage, campaign) => router.setParams({ stage, campaign })} /> : <><View style={[s.row, { alignItems: 'flex-start' }]}><View style={s.flex}><SelectField label="Status" hideLabel={role === 'customer'} value={stage} options={[{ value: '', label: 'All statuses' }, ...stages]} onChange={setStage} /></View><View style={s.flex}><SelectField label="Campaign" hideLabel={role === 'customer'} value={campaign} options={[{ value: '', label: 'All campaigns' }, ...campaignOptions]} onChange={setCampaign} /></View></View></>}
+    {role === 'freelancer' ? <WorkspaceBanner eyebrow="REFERRAL ACTIVITY" title={`${leads.data?.filter(l => !l.deletedAt).length ?? 0} introductions`} subtitle="Track the progress of each referral." /> : <CampaignCounts><CampaignMetric icon="users" label="Open leads" value={String((leads.data ?? []).filter(l => !l.deletedAt && !['CLOSED', 'LEAD_COMMISSION_ADDED_IN_WALLET'].includes(l.stage)).length).padStart(2, '0')} hint="Across your campaigns" /><CampaignMetric icon="check" label="Closed this month" value={String((leads.data ?? []).filter(l => !l.deletedAt && ['CLOSED', 'LEAD_COMMISSION_ADDED_IN_WALLET'].includes(l.stage) && l.wonAt && new Date(l.wonAt).toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Dubai' }) === new Date().toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Dubai' })).length).padStart(2, '0')} hint="Successful introductions" /></CampaignCounts>}
+    {role === 'freelancer' ? <LeadFilters stage={stage} campaign={campaign} campaigns={campaignChoices(leads.data ?? [])} loading={!leads.data} error={leads.error} onRetry={() => { void leads.reload(); }} initiallyOpen={params.filters === 'open'} onClose={() => router.setParams({ filters: undefined })} onApply={(stage, campaign) => router.setParams({ stage, campaign })} /> : <><View style={[s.row, { alignItems: 'flex-start' }]}><View style={s.flex}><SelectField compact label="Status" hideLabel={role === 'customer'} value={stage} options={[{ value: '', label: 'All statuses' }, ...stages]} onChange={setStage} /></View><View style={s.flex}><SelectField compact label="Campaign" hideLabel={role === 'customer'} value={campaign} options={[{ value: '', label: 'All campaigns' }, ...campaignOptions]} onChange={setCampaign} /></View></View></>}
     <RequestError message={leads.error} onRetry={() => { void leads.reload(); }} />
     {leads.loading && !leads.data ? <Skeleton /> : <View style={{ gap: 0 }}>{role === 'customer' && <Copy accessibilityRole="header" weight="bold" style={s.sectionTitle}>Recent introductions</Copy>}{rows.map(l => <LeadRow key={l.id} lead={l} customer={role === 'customer'} onPress={() => go(`/${role}/leads/${l.id}`)} />)}{!rows.length && <Empty title={stage || campaign ? "No matching leads." : "No introductions yet."} detail={stage || campaign ? "Try a different status or campaign." : "Matching leads will appear here."} />}</View>}
   </Workspace>;
@@ -171,7 +168,7 @@ export function EarningsScreen() {
   const busy = wallet.loading || withdrawals.loading || earnings.loading || history.loading;
   return <Workspace role="freelancer" title="Earnings" active="wallet" footerDivider={false} onRefresh={reload} refreshing={busy && Boolean(wallet.data)} footer={<Button label="Withdraw funds" compact variant="primary" disabled={!wallet.data?.some(w => Number(w.available) > 0)} onPress={() => { action.setError(''); setOpen(true); }} />}>
     <WorkspaceBanner eyebrow="AVAILABLE BALANCE" title={money(balance?.available, currency, true)} subtitle="Wallet balance available for withdrawal" />
-    {wallet.data && wallet.data.length > 1 && <SelectField label="Currency" value={currency} options={wallet.data.map(w => w.currency)} onChange={setCurrency} />}
+    {wallet.data && wallet.data.length > 1 && <SelectField compact label="Currency" value={currency} options={wallet.data.map(w => w.currency)} onChange={setCurrency} />}
     <RequestError message={wallet.error || withdrawals.error || earnings.error || history.error || accounts.error} onRetry={reload} />
     {busy && !wallet.data ? <Skeleton /> : <>
       <Section title="Withdrawal requests">{withdrawals.data?.map(w => <Card key={w.id}><View style={s.row}><Copy weight="bold">{money(w.amount, w.currency, true)}</Copy><Badge>{w.status === 'PAID' ? 'Completed' : label(w.status)}</Badge></View><Muted>Withdrawal requested · {date(w.createdAt)}</Muted>{w.rejectionReason && <FieldError message={w.rejectionReason} />}</Card>)}{!withdrawals.data?.length && <Empty title="No withdrawal requests yet." />}</Section>
@@ -179,7 +176,7 @@ export function EarningsScreen() {
       <Section title="Payment history">{history.data?.map(p => <Card key={p.id}><View style={s.row}><Copy weight="bold">{money(p.amount, p.currency, true)}</Copy><Badge>Paid</Badge></View><Muted>Bank transfer · {date(p.paidAt || p.createdAt)}</Muted></Card>)}{!history.data?.length && <Empty title="No payments yet." />}</Section>
     </>}
     <Dialog visible={open} title="Withdraw funds" onClose={() => setOpen(false)} footer={<><FieldError message={action.error} /><View style={s.row}><TextLink onPress={() => setOpen(false)}>Cancel</TextLink><View style={s.flex}><Button label="Send request" compact variant="brand" loading={action.busy} onPress={withdraw} /></View></View></>}>
-      {accounts.data?.length === 1 ? <Muted>Bank account ending in {(account?.details.accountNumber || account?.details.iban || account?.details.walletNumber || '').slice(-4)}</Muted> : accounts.data?.length ? <SelectField label="Payment method" value={String(account?.id ?? '')} options={accounts.data.map(a => ({ value: String(a.id), label: `${a.details.bankName || a.details.walletProvider || 'Bank account'} · ${(a.details.accountNumber || a.details.iban || a.details.walletNumber || '').slice(-4)}` }))} onChange={setAccountId} /> : <TextLink onPress={() => { setOpen(false); go('/freelancer/settings'); }}>Add a payment method</TextLink>}
+      {accounts.data?.length === 1 ? <Muted>Bank account ending in {(account?.details.accountNumber || account?.details.iban || account?.details.walletNumber || '').slice(-4)}</Muted> : accounts.data?.length ? <SelectField compact label="Payment method" value={String(account?.id ?? '')} options={accounts.data.map(a => ({ value: String(a.id), label: `${a.details.bankName || a.details.walletProvider || 'Bank account'} · ${(a.details.accountNumber || a.details.iban || a.details.walletNumber || '').slice(-4)}` }))} onChange={setAccountId} /> : <TextLink onPress={() => { setOpen(false); go('/freelancer/settings'); }}>Add a payment method</TextLink>}
       <Field label={`Amount (${currency})`} value={amount} placeholder="0.00" keyboardType="decimal-pad" onChangeText={setAmount} /><Muted>Available balance · {money(balance?.available, currency, true)}</Muted>
     </Dialog>
     <Success visible={sent} title="Withdrawal requested" message={`Your ${money(amount, currency)} request is being reviewed. Track its progress in Wallet.`} action="View wallet" onClose={() => setSent(false)} />

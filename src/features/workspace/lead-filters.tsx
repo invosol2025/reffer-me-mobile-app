@@ -41,7 +41,7 @@ export function LeadFilters({ stage, campaign, campaigns, onApply, initiallyOpen
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }} onContentSizeChange={(_, height) => setBodyHeight(Math.ceil(height))} contentContainerStyle={{ gap: 18 }}>
         <RequestError message={error} onRetry={onRetry} />
         <View style={{ gap: 12 }}><FieldLabel label="Status" /><FilterChoices label="Status" options={[{ value: '', label: 'All statuses' }, ...stages]} value={draftStage} onChange={setDraftStage} /></View>
-        <View style={{ gap: 12 }}><FieldLabel label="Campaign" /><SelectField key={sessionKey} label="Campaign" hideLabel value={draftCampaign} options={[{ value: '', label: 'All campaigns' }, ...campaigns]} onChange={setDraftCampaign} presentation="inline" searchable={campaigns.length > 5} disabled={loading} /></View>
+        <View style={{ gap: 6 }}><FieldLabel label="Campaign" /><SelectField compact key={sessionKey} label="Campaign" hideLabel value={draftCampaign} options={[{ value: '', label: 'All campaigns' }, ...campaigns]} onChange={setDraftCampaign} presentation="inline" searchable={campaigns.length > 5} disabled={loading} /></View>
       </ScrollView>
       <View style={styles.sheetActions}><View style={{ width: 100 }}><Button label="Reset" accessibilityLabel="Reset filters" compact variant="secondary" onPress={() => { setDraftStage(''); setDraftCampaign(''); setSessionKey(key => key + 1); }} /></View><View style={{ flex: 1 }}><Button label="Show results" compact variant="primary" disabled={loading || Boolean(error)} onPress={() => { onApply(draftStage, draftCampaign); close(); }} /></View></View>
     </SelectionSheet>

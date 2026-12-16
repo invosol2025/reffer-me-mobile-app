@@ -25,7 +25,7 @@ export const api = createAuthClient({
   },
 });
 
-export async function uploadDocument(file: Upload, purpose: 'TRADE_LICENSE' | 'EMIRATES_ID' | 'LEAD_ATTACHMENT' | 'PRODUCT_GUIDE', token: string) {
+export async function uploadDocument(file: Upload, purpose: 'TRADE_LICENSE' | 'EMIRATES_ID' | 'LEAD_ATTACHMENT' | 'PRODUCT_GUIDE' | 'PROFILE_PHOTO', token: string) {
   const mimeType = file.mimeType || (/\.pdf$/i.test(file.name) ? 'application/pdf' : /\.png$/i.test(file.name) ? 'image/png' : 'image/jpeg');
   let blob: Blob | undefined;
   if (!native) blob = await (await fetch(file.uri)).blob();

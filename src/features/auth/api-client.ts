@@ -55,7 +55,7 @@ export function createAuthClient(options: Options) {
   };
   const publish = (value: Session | null) => { session = value; listeners.forEach(listener => listener(value)); };
 
-  async function request<T>(path: string, init: RequestInit = {}, token?: string, timeoutMs = 30000): Promise<T> {
+  async function request<T>(path: string, init: RequestInit = {}, token?: string, timeoutMs = 30000, binary = false): Promise<T> {
     const headers = new Headers(init.headers);
     if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
     if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -64,6 +64,7 @@ export function createAuthClient(options: Options) {
     try {
       const response = await fetcher(options.baseUrl + path, { ...init, headers, credentials: options.native ? 'omit' : 'include', signal: controller.signal });
       if (response.status === 204) return undefined as T;
+      if (response.ok && binary) return { bytes: new Uint8Array(await response.arrayBuffer()), mime: response.headers.get('content-type') || 'application/octet-stream' } as T;
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new ApiError(responseErrorMessage(body?.error?.message, path, response.status, body?.error?.code), response.status, body?.error?.code);
       if (!body || typeof body !== 'object' || !('data' in body)) throw new ApiError('We could not load this information. Please try again.', response.status, 'INVALID_RESPONSE');
@@ -105,11 +106,20 @@ export function createAuthClient(options: Options) {
     try { return await job; } finally { if (refreshing === job) refreshing = null; }
   }
 
-  async function authenticated<T>(path: string, init?: RequestInit): Promise<T> {
+  async function authenticated<T>(path: string, init?: RequestInit, binary = false): Promise<T> {
     const epoch = generation;
     const used = session?.accessToken;
     if (!used) throw new ApiError('Please sign in again.', 401, 'SESSION_EXPIRED');
-    try { return await request<T>(path, init, used); }
+    try {
+      const result = await request<T>(path, init, used, 30000, binary);
+      if (path === '/me/profile' && epoch === generation && session?.accessToken === used && result && typeof result === 'object') {
+        const profile = result as Record<string, unknown>;
+        if (profile.id === session.profile.id && typeof profile.fullName === 'string' && typeof profile.mobile === 'string' && (profile.fullName !== session.profile.fullName || profile.mobile !== session.profile.mobile)) {
+          publish({ ...session, profile: { ...session.profile, fullName: profile.fullName, mobile: profile.mobile } });
+        }
+      }
+      return result;
+    }
     catch (error) {
       const rejected = error instanceof ApiError && (error.status === 401 || error.status === 403 && error.code === 'ACCOUNT_IS_UNAVAILABLE');
       if (!rejected || epoch !== generation || session?.accessToken !== used) throw error;
@@ -123,6 +133,7 @@ export function createAuthClient(options: Options) {
 
   return {
     request, json, authenticated, refresh,
+    download: (path: string) => authenticated<{ bytes: Uint8Array; mime: string }>(path, undefined, true),
     current: () => session,
     subscribe(listener: (value: Session | null) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     async login(email: string, password: string, role: string) {

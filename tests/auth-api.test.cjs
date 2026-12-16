@@ -216,3 +216,33 @@ test('wrong sign-in credentials show only incorrect email or password and preser
   const { client }=fixture(async()=>Response.json({error:{code:'ACCOUNT_PENDING_APPROVAL',message:pending}},{status:403}));
   await assert.rejects(client.login('pending@example.com','ExamplePassword!','freelancer'), e=>e.message===pending && e.code==='ACCOUNT_PENDING_APPROVAL');
 });
+
+
+test('profile responses update displayed account fields without changing authority or reviving stale sessions', async () => {
+  let resolveProfile;
+  let pending = false;
+  const { client } = fixture(async url => {
+    if (url.endsWith('/auth/mobile/login')) return ok(session());
+    if (url.endsWith('/auth/mobile/logout')) return new Response(null, {status:204});
+    if (pending) return new Promise(resolve => {resolveProfile=resolve;});
+    return ok({...profile, fullName:'Updated Customer', mobile:'+971501234567',role:'ADMIN'});
+  });
+  await client.login(profile.email,'Secret123!','freelancer');
+  await client.authenticated('/me/profile');
+  assert.equal(client.current().profile.fullName,'Updated Customer');
+  assert.equal(client.current().profile.mobile,'+971501234567');
+  assert.equal(client.current().profile.role,'FREELANCER');
+  pending = true;
+  const late = client.authenticated('/me/profile');await tick();await client.logout();
+  resolveProfile(ok({...profile,fullName:'Stale',mobile:'+971501234568'}));await late;
+  assert.equal(client.current(),null);
+});
+
+
+test('private downloads keep bytes and MIME while rejected downloads end the session', async () => {
+  let reject = false;
+  const {client}=fixture(async url=>url.endsWith('/auth/mobile/login')?ok(session()):reject?expired():new Response('%PDF-file',{headers:{'content-type':'application/pdf'}}));
+  await client.login(profile.email,'Secret123!','freelancer');
+  const file=await client.download('/files/1/download');assert.equal(file.mime,'application/pdf');assert.equal(new TextDecoder().decode(file.bytes),'%PDF-file');
+  reject=true;await assert.rejects(client.download('/files/1/download'), e=>e.status===401);assert.equal(client.current(),null);
+});

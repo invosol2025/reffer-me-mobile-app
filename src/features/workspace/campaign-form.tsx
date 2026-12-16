@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 import { api, uploadDocument } from '../auth/api';
 import { type Upload } from '../auth/auth-context';
-import { Button, Copy, Field, FieldError, SelectField } from '../auth/components/ui';
+import { Button, Copy, Field, FieldError, FieldLabel, SelectField } from '../auth/components/ui';
 import { DocumentUpload } from '../auth/components/document-upload';
 import { cityOptions, countryOptions } from '../auth/locations';
 import { DateField } from './date-field';
@@ -12,9 +12,9 @@ import { colors } from '../auth/theme';
 import { Card, Detail, Muted, Notice, RequestError, Section, Skeleton, Success, Tabs, TextLink, Workspace, go, s } from './components';
 import { cs } from './customer-campaign-components';
 import { command, requestKey, useCommand, useResource } from './data';
-import { date, money, type Campaign, type Plan, type Profile, type Reference } from './domain';
+import { campaignDate, date, money, type Campaign, type Plan, type Profile, type Reference } from './domain';
 
-type Form = { name: string; category: string; productLine: string; productBrief: string; qualificationCriteria: string; country: string; city: string; startsAt: string; closesAt: string; target: string; currency: string; amount: string; termsText: string };
+type Form = { rewardKind: 'FIXED' | 'PERCENTAGE'; name: string; category: string; productLine: string; productBrief: string; qualificationCriteria: string; country: string; city: string; startsAt: string; closesAt: string; target: string; currency: string; amount: string; termsText: string };
 const today = () => new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10);
 const validDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day;
 const stepTitles = ['Campaign details', 'Goals & rewards', 'Review campaign', 'Payment details'];
@@ -25,7 +25,7 @@ export function CampaignFormScreen() {
   const profile = useResource<Profile>('/me/profile');
   const standardPlan = useResource<Plan>('/customer/standard-plan');
   const featuredPlan = useResource<Plan>('/customer/featured-plan');
-  const [form, setForm] = useState<Form>({ name: '', category: '', productLine: '', productBrief: '', qualificationCriteria: '', country: 'AE', city: '', startsAt: today(), closesAt: '', target: '', currency: 'AED', amount: '', termsText: '' });
+  const [form, setForm] = useState<Form>({ rewardKind: 'FIXED', name: '', category: '', productLine: '', productBrief: '', qualificationCriteria: '', country: 'AE', city: '', startsAt: today(), closesAt: '', target: '', currency: 'AED', amount: '', termsText: '' });
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Form | 'billingName' | 'billingEmail' | 'billingAddress', string>>>({});
   const [step, setStep] = useState(0);
   const [featured, setFeatured] = useState(false);
@@ -45,6 +45,7 @@ export function CampaignFormScreen() {
   const publishKey = useRef(requestKey());
   const pendingPublish = useRef<{ campaign: Campaign; body: Record<string, unknown> } | null>(null);
   const action = useCommand();
+  const scrollRef = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     const c = existing.data;
     if (!c || hydrated.current === c.id) return;
@@ -52,11 +53,12 @@ export function CampaignFormScreen() {
     void Promise.resolve().then(() => {
     if (!active) return;
     hydrated.current = c.id; setRecord(c);
-    setForm({ name: c.name || '', category: c.category || '', productLine: c.productLine || '', productBrief: c.productBrief || '', qualificationCriteria: c.qualificationCriteria || '', country: c.countryCodes?.[0] || 'AE', city: c.region || '', startsAt: c.startsAt?.slice(0, 10) || today(), closesAt: c.closesAt?.slice(0, 10) || '', target: c.monthlyQualifiedLeadTarget?.toString() || '', currency: c.currency || 'AED', amount: c.fixedAmount || '', termsText: c.termsText || '' });
+    setForm({ rewardKind: c.rewardKind === 'PERCENTAGE' ? 'PERCENTAGE' : 'FIXED', name: c.name || '', category: c.category || '', productLine: c.productLine || '', productBrief: c.productBrief || '', qualificationCriteria: c.qualificationCriteria || '', country: c.countryCodes?.[0] || 'AE', city: c.region || '', startsAt: campaignDate(c.startsAt) || today(), closesAt: campaignDate(c.closesAt), target: c.monthlyQualifiedLeadTarget?.toString() || '', currency: c.currency || 'AED', amount: (c.rewardKind === 'PERCENTAGE' ? c.percentageRate : c.fixedAmount) || '', termsText: c.termsText || '' });
     });
     return () => { active = false; };
   }, [existing.data]);
-  const set = (key: keyof Form, value: string) => { setForm(f => ({ ...f, [key]: value })); setFieldErrors(errors => ({ ...errors, [key]: undefined })); pendingPublish.current = null; publishKey.current = requestKey(); };
+  const invalidatePublish = () => { pendingPublish.current = null; publishKey.current = requestKey(); };
+  const set = (key: keyof Form, value: string) => { setForm(f => ({ ...f, [key]: value })); setFieldErrors(errors => ({ ...errors, [key]: undefined })); invalidatePublish(); };
   function validateDetails() {
     const errors: typeof fieldErrors = {};
     if (!form.name.trim()) errors.name = 'Enter a campaign name.';
@@ -77,12 +79,11 @@ export function CampaignFormScreen() {
   function validateReward() {
     const errors: typeof fieldErrors = {};
     if (!/^\d+$/.test(form.target) || Number(form.target) <= 0 || Number(form.target) > 1000000) errors.target = 'Enter a monthly lead target between 1 and 1,000,000.';
-    if (!/^\d{1,16}(\.\d{1,2})?$/.test(form.amount) || Number(form.amount) <= 0) errors.amount = 'Enter a positive reward amount with up to two decimal places.';
+    if (form.rewardKind === 'PERCENTAGE') { if (!/^\d{1,3}(\.\d{1,4})?$/.test(form.amount) || Number(form.amount) <= 0 || Number(form.amount) > 100) errors.amount = 'Enter a percentage greater than 0 and up to 100.'; } else if (!/^\d{1,16}(\.\d{1,2})?$/.test(form.amount) || Number(form.amount) <= 0) errors.amount = 'Enter a positive reward amount with up to two decimal places.';
     setFieldErrors(previous => ({ ...previous, ...errors }));
     return Object.values(errors)[0] || '';
   }
   async function saveDraft() {
-    if (!form.name.trim()) throw new Error('Enter a campaign name before saving your draft.');
     let guideId: number | undefined;
     if (guide) {
       if (guideUpload.current?.uri !== guide.uri) {
@@ -98,18 +99,29 @@ export function CampaignFormScreen() {
       countryCodes: [form.country], region: form.city, remote: false,
       ...(form.startsAt && validDay(form.startsAt) ? { startsAt: `${form.startsAt}T00:00:00+04:00` } : {}),
       ...(form.closesAt && validDay(form.closesAt) ? { closesAt: `${form.closesAt}T23:59:59.999+04:00` } : {}),
-      rewardKind: 'FIXED', currency: form.currency,
-      ...(form.amount && /^\d+(\.\d{1,2})?$/.test(form.amount) && Number(form.amount) > 0 ? { fixedAmount: form.amount } : {}),
+      rewardKind: form.rewardKind, currency: form.currency,
+      ...(form.amount && Number(form.amount) > 0 ? form.rewardKind === 'PERCENTAGE' && /^\d{1,3}(\.\d{1,4})?$/.test(form.amount) && Number(form.amount) <= 100 ? { percentageRate: form.amount } : form.rewardKind === 'FIXED' && /^\d+(\.\d{1,2})?$/.test(form.amount) ? { fixedAmount: form.amount } : {} : {}),
       ...(form.target && Number.isInteger(Number(form.target)) && Number(form.target) > 0 ? { monthlyQualifiedLeadTarget: Number(form.target) } : {}),
-      calculationBasis: 'Closed referral', eligibilityTerms: 'The referred lead reaches the Closed stage.',
+      calculationBasis: record?.calculationBasis || 'Closed referral', eligibilityTerms: record?.eligibilityTerms || 'The referred lead reaches the Closed stage.',
       termsText: form.termsText || form.qualificationCriteria || 'The referred lead reaches the Closed stage. Rewards are approved after checking eligibility.',
-      ...(guideId ? { guideFileIds: [...(record?.guides?.map(g => g.id) ?? []), guideId] } : {}),
+      ...(guideId ? { guideFileIds: Array.from(new Set([...(record?.guides?.map(g => g.id) ?? []), guideId])) } : {}),
     };
     const saved = record
       ? await command<Campaign>(`/customer/campaigns/${record.id}`, 'PATCH', { ...body, version: record.version })
       : await command<Campaign>('/customer/campaigns', 'POST', body);
     setRecord(saved);
     return saved;
+  }
+  function handleSaveDraft() {
+    action.setError('');
+    if (draft && !existing.data) { action.setError('Reload your draft before saving changes.'); return; }
+    if (!form.name.trim()) {
+      setFieldErrors(errors => ({ ...errors, name: 'Enter a campaign name.' }));
+      setStep(0);
+      requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: true }));
+      return;
+    }
+    void action.run(saveDraft, () => setSavedDialog(true));
   }
   async function next() {
     action.setError('');
@@ -136,40 +148,40 @@ export function CampaignFormScreen() {
     setCard({ holder: '', number: '', expiry: '', cvv: '' });
   }
   const price = featured ? featuredPlan.data?.monthlyAmount : standardPlan.data?.amount;
-  return <Workspace role="customer" title={step === 0 ? 'Create campaign' : stepTitles[step]} active="campaigns" onBack={() => step > 0 ? setStep(n => n - 1) : router.back()} footer={<><FieldError message={action.error} /><Button compact variant="brand" label={['Continue to goals & rewards', 'Review campaign', 'Continue to payment details', 'Publish campaign'][step]} loading={action.busy} disabled={Boolean(draft && !existing.data)} onPress={() => { void next(); }} /></>}>
+  return <Workspace scrollRef={scrollRef} role="customer" title={step === 0 ? 'Create campaign' : stepTitles[step]} active="campaigns" footerDivider={false} onBack={() => step > 0 ? setStep(n => n - 1) : router.back()} footer={<><FieldError message={action.error} /><Button compact variant="primary" label={['Continue to goals & rewards', 'Review campaign', 'Continue to payment details', 'Publish campaign'][step]} loading={action.busy} disabled={Boolean(draft && !existing.data)} onPress={() => { void next(); }} /></>}>
     <RequestError message={existing.error || reference.error || profile.error || standardPlan.error || featuredPlan.error} onRetry={() => { void existing.reload(); void reference.reload(); void standardPlan.reload(); void featuredPlan.reload(); }} />
     {draft && existing.loading && !existing.data ? <Skeleton /> : <>
-      <View style={s.row}><Copy weight="bold" style={{ fontSize: 10 }}>STEP {step + 1} OF 4</Copy><Copy weight="semibold" style={s.small}>{stepTitles[step]}</Copy></View><View style={{ flexDirection: 'row', gap: 8 }}>{stepTitles.map((_, i) => <View key={i} style={[s.progress, { flex: 1, backgroundColor: i <= step ? colors.brand : colors.soft }]} />)}</View>
+      <View style={s.row}><Copy weight="bold" style={{ fontSize: 12 }}>STEP {step + 1} OF 4</Copy><Copy weight="semibold" style={s.small}>{stepTitles[step]}</Copy></View><View style={{ flexDirection: 'row', gap: 8 }}>{stepTitles.map((_, i) => <View key={i} style={[s.progress, { flex: 1, backgroundColor: i <= step ? colors.brand : colors.soft }]} />)}</View>
       {step === 0 && <>
-        <View style={s.row}><Muted>{record ? 'Your draft is saved' : 'Your draft is not saved yet'}</Muted><TextLink onPress={() => { void action.run(saveDraft, () => setSavedDialog(true)); }}>Save draft</TextLink></View>
-        <Field label="Campaign name *" value={form.name} error={fieldErrors.name} onChangeText={v => set('name', v)} maxLength={200} />
-        <SelectField label="Category *" value={form.category} error={fieldErrors.category} options={reference.data?.categories.map(c => ({ value: c.code, label: c.label })) ?? []} onChange={v => set('category', v)} />
-        <Field label="Company" value={`${profile.data?.companyName ?? ''} · From your account`} editable={false} />
-        <Field label="Product line *" value={form.productLine} error={fieldErrors.productLine} onChangeText={v => set('productLine', v)} maxLength={300} />
-        <Field label="Product brief *" multiline style={{ minHeight: 100, textAlignVertical: 'top' }} value={form.productBrief} error={fieldErrors.productBrief} onChangeText={v => set('productBrief', v)} maxLength={10000} />
-        <Field label="Eligibility criteria" multiline value={form.qualificationCriteria} onChangeText={v => set('qualificationCriteria', v)} maxLength={5000} />
-        <SelectField searchable label="Country *" value={form.country} error={fieldErrors.country} options={countryOptions} onChange={v => { set('country', v); set('city', ''); }} />
-        <SelectField searchable label="City *" value={form.city} error={fieldErrors.city} options={cityOptions(form.country)} onChange={v => set('city', v)} />
-        <DateField label="Start date *" value={form.startsAt} error={fieldErrors.startsAt} minimumDate={today()} onChange={v => set('startsAt', v)} /><DateField label="Campaign closes *" value={form.closesAt} error={fieldErrors.closesAt} minimumDate={form.startsAt || today()} onChange={v => set('closesAt', v)} />
-        <Section title="Supporting resources (optional)"><DocumentUpload label="Add a brochure or product guide · Up to 10 MB" value={guide} onChange={setGuide} disabled={action.busy} /></Section>
+        <View style={s.row}><Muted>{record ? 'Your draft is saved' : 'Your draft is not saved yet'}</Muted><TextLink onPress={handleSaveDraft}>Save draft</TextLink></View>
+        <Field compact placeholder="Enter campaign name" label="Campaign name *" value={form.name} error={fieldErrors.name} onChangeText={v => set('name', v)} maxLength={200} />
+        <SelectField compact placeholder="Select category" label="Category *" value={form.category} error={fieldErrors.category} options={reference.data?.categories.map(c => ({ value: c.code, label: c.label })) ?? []} onChange={v => set('category', v)} />
+        <Field compact label="Company" value={`${profile.data?.companyName ?? ''} · From your account`} editable={false} />
+        <Field compact placeholder="Enter product or service" label="Product line *" value={form.productLine} error={fieldErrors.productLine} onChangeText={v => set('productLine', v)} maxLength={300} />
+        <Field compact placeholder="Describe your product or service" label="Product brief *" multiline value={form.productBrief} error={fieldErrors.productBrief} onChangeText={v => set('productBrief', v)} maxLength={10000} />
+        <Field compact placeholder="Who should freelancers introduce?" label="Eligibility criteria" multiline value={form.qualificationCriteria} onChangeText={v => set('qualificationCriteria', v)} maxLength={5000} />
+        <SelectField compact searchable placeholder="Select country" label="Country *" value={form.country} error={fieldErrors.country} options={countryOptions} onChange={v => { set('country', v); set('city', ''); }} />
+        <SelectField compact searchable placeholder="Select city" label="City *" value={form.city} error={fieldErrors.city} options={cityOptions(form.country)} onChange={v => set('city', v)} />
+        <DateField compact label="Start date *" value={form.startsAt} error={fieldErrors.startsAt} minimumDate={today()} onChange={v => set('startsAt', v)} /><DateField compact label="Campaign closes *" value={form.closesAt} error={fieldErrors.closesAt} minimumDate={form.startsAt || today()} onChange={v => set('closesAt', v)} />
+        <View style={{ gap: 6 }}><FieldLabel label="Supporting resources · optional" /><DocumentUpload appearance="compact" label="Choose a document" value={guide} onChange={value => { setGuide(value); invalidatePublish(); }} disabled={action.busy} /></View>
       </>}
       {step === 1 && <>
         <Section title="Set a meaningful target"><Muted>Give freelancers a clear goal and reward for a successful introduction.</Muted></Section>
-        <Field label="Leads per month *" keyboardType="number-pad" value={form.target} error={fieldErrors.target} onChangeText={v => set('target', v)} />
-        <SelectField label="Currency *" value={form.currency} options={['AED', 'SAR', 'USD', 'EUR', 'GBP']} onChange={v => set('currency', v)} />
-        <Field label="Reward per closed referral *" keyboardType="decimal-pad" value={form.amount} error={fieldErrors.amount} onChangeText={v => set('amount', v)} />
+        <Field compact placeholder="e.g. 20" label="Leads per month *" keyboardType="number-pad" value={form.target} error={fieldErrors.target} onChangeText={v => set('target', v)} />
+        <SelectField compact label="Currency *" value={form.currency} options={['AED', 'SAR', 'USD', 'EUR', 'GBP']} onChange={v => set('currency', v)} />
+        <Field compact placeholder="e.g. 450" label={form.rewardKind === 'PERCENTAGE' ? 'Reward percentage *' : 'Reward per closed referral *'} keyboardType="decimal-pad" value={form.amount} error={fieldErrors.amount} onChangeText={v => set('amount', v)} />
         <Notice title="Reward follows a successful close">A reward becomes due when a referred lead reaches the Closed stage. Approve the reward after checking eligibility.</Notice>
-        <TextLink onPress={() => { void action.run(saveDraft, () => setSavedDialog(true)); }}>Save draft</TextLink>
+        <TextLink onPress={handleSaveDraft}>Save draft</TextLink>
       </>}
       {step === 2 && <>
-        <Card onPress={() => setStep(0)} style={cs.summary}><View style={s.row}><Copy weight="bold" style={{ fontSize: 10, color: colors.brand, flex: 1 }}>READY FOR REVIEW</Copy><Copy tone="muted" weight="medium" style={{ fontSize: 10 }}>{date(form.closesAt)}</Copy></View><Copy weight="bold" style={{ fontSize: 18, lineHeight: 26 }}>{form.name || 'Untitled campaign'}</Copy><Muted>{form.category ? reference.data?.categories.find(item => item.code === form.category)?.label || form.category : ''} · {form.city}, {form.country === 'AE' ? 'UAE' : form.country}</Muted><View style={s.row}><Copy weight="bold" style={{ fontSize: 12 }}>{form.target} leads / month</Copy><Muted>Fixed reward</Muted></View><View style={s.progress}><View style={[s.progressFill, { width: '60%' }]} /></View><View style={s.row}><Copy tone="muted" weight="medium" style={{ fontSize: 10, flex: 1 }}>Paid on a closed referral</Copy><Copy weight="bold" style={{ fontSize: 10, color: colors.brand }}>{money(form.amount, form.currency)} per referral</Copy></View></Card>
+        <Card onPress={() => setStep(0)} style={cs.summary}><View style={s.row}><Copy weight="bold" style={{ fontSize: 12, color: colors.brand, flex: 1 }}>READY FOR REVIEW</Copy><Copy tone="muted" weight="medium" style={{ fontSize: 12 }}>{date(form.closesAt)}</Copy></View><Copy weight="bold" style={{ fontSize: 18, lineHeight: 26 }}>{form.name || 'Untitled campaign'}</Copy><Muted>{form.category ? reference.data?.categories.find(item => item.code === form.category)?.label || form.category : ''} · {form.city}, {form.country === 'AE' ? 'UAE' : form.country}</Muted><View style={s.row}><Copy weight="bold" style={{ fontSize: 12 }}>{form.target} leads / month</Copy><Muted>{form.rewardKind === 'PERCENTAGE' ? 'Percentage reward' : 'Fixed reward'}</Muted></View><View style={s.progress}><View style={[s.progressFill, { width: '60%' }]} /></View><View style={s.row}><Copy tone="muted" weight="medium" style={{ fontSize: 12, flex: 1 }}>Paid on a closed referral</Copy><Copy weight="bold" style={{ fontSize: 12, color: colors.brand }}>{form.rewardKind === 'PERCENTAGE' ? `${form.amount}%` : money(form.amount, form.currency)} per referral</Copy></View></Card>
         <Section title="Campaign summary" action={<TextLink onPress={() => setStep(0)}>Edit details</TextLink>}><Detail title="Company & product">{profile.data?.companyName} · {form.productLine}</Detail><Detail title="Location & dates">{form.city} · {date(form.startsAt)}–{date(form.closesAt)}</Detail><Detail title="Eligibility">{form.qualificationCriteria || 'New business contacts, shared with permission.'}</Detail></Section>
-        <Section title="Publishing option"><Tabs value={featured ? 'featured' : 'standard'} onChange={v => { setFeatured(v === 'featured'); pendingPublish.current = null; }} options={[{ value: 'standard', label: 'Standard' }, { value: 'featured', label: 'Featured' }]} /><Muted>{featured ? 'A Featured badge highlights your campaign during the selected dates.' : 'Publish a standard campaign and start receiving introductions.'}</Muted>{featured && <><DateField label="Featured start date *" value={featureStart || form.startsAt} minimumDate={form.startsAt} maximumDate={form.closesAt} onChange={setFeatureStart} /><DateField label="Featured end date *" value={featureEnd || form.closesAt} minimumDate={featureStart || form.startsAt} maximumDate={form.closesAt} onChange={setFeatureEnd} /></>}<Muted>Your plan price is confirmed at checkout. Demo mode is active; no money is collected.</Muted></Section>
+        <Section title="Publishing option"><Tabs value={featured ? 'featured' : 'standard'} onChange={v => { setFeatured(v === 'featured'); invalidatePublish(); }} options={[{ value: 'standard', label: 'Standard' }, { value: 'featured', label: 'Featured' }]} /><Muted>{featured ? 'A Featured badge highlights your campaign during the selected dates.' : 'Publish a standard campaign and start receiving introductions.'}</Muted>{featured && <><DateField compact label="Featured start date *" value={featureStart || form.startsAt} minimumDate={form.startsAt} maximumDate={form.closesAt} onChange={value => { setFeatureStart(value); invalidatePublish(); }} /><DateField compact label="Featured end date *" value={featureEnd || form.closesAt} minimumDate={featureStart || form.startsAt} maximumDate={form.closesAt} onChange={value => { setFeatureEnd(value); invalidatePublish(); }} /></>}<Muted>Your plan price is confirmed at checkout. Demo mode is active; no money is collected.</Muted></Section>
       </>}
       {step === 3 && <>
-        <Card style={{ padding: 16, gap: 12 }}><Copy weight="bold" style={{ fontSize: 18, lineHeight: 26 }}>{form.name}</Copy><Muted>{featured ? 'Featured' : 'Standard'} campaign · {form.city}, {form.country === 'AE' ? 'UAE' : form.country}</Muted><View style={s.row}><Muted>Due today</Muted><Copy weight="bold" style={{ fontSize: 22, color: colors.brand }}>{price === undefined ? '—' : money(price, featured ? featuredPlan.data?.currency : standardPlan.data?.currency, true)}</Copy></View><Copy weight="bold" style={{ fontSize: 11, color: colors.brand }}>Demo checkout · No money collected</Copy>{featured && <Detail title="Featured placement">{date(featureStart || form.startsAt)}–{date(featureEnd || form.closesAt)}</Detail>}</Card>
-        <Section title="Billing information"><Field label="Billing name *" value={billingName ?? profile.data?.fullName ?? ''} error={fieldErrors.billingName} onChangeText={v => { setBillingName(v); setFieldErrors(errors => ({ ...errors, billingName: undefined })); }} /><Field label="Billing email *" keyboardType="email-address" value={billingEmail ?? profile.data?.email ?? ''} error={fieldErrors.billingEmail} onChangeText={v => { setBillingEmail(v); setFieldErrors(errors => ({ ...errors, billingEmail: undefined })); }} /><Field label="Billing address *" value={billingAddress} error={fieldErrors.billingAddress} onChangeText={v => { setBillingAddress(v); setFieldErrors(errors => ({ ...errors, billingAddress: undefined })); }} /></Section>
-        <Section title="Payment method"><Tabs value={method} onChange={v => { setMethod(v); pendingPublish.current = null; publishKey.current = requestKey(); }} options={[{ value: 'DEMO', label: 'Demo payment' }, { value: 'CARD_DEMO', label: 'Card · demo' }]} />{method === 'DEMO' ? <Muted>Complete checkout without a charge. Your campaign will be published after this demo checkout.</Muted> : <><Muted>Use dummy card details only. No charge will be made.</Muted><Field label="Cardholder name *" value={card.holder} onChangeText={holder => setCard(c => ({ ...c, holder }))} /><Field label="Card number *" placeholder="4242 4242 4242 4242" keyboardType="number-pad" value={card.number} onChangeText={number => setCard(c => ({ ...c, number }))} /><View style={s.row}><View style={s.flex}><Field label="Expiry date *" placeholder="MM/YY" value={card.expiry} onChangeText={expiry => setCard(c => ({ ...c, expiry }))} /></View><View style={s.flex}><Field label="CVV *" secureTextEntry keyboardType="number-pad" value={card.cvv} onChangeText={cvv => setCard(c => ({ ...c, cvv }))} /></View></View></>}</Section>
+        <Card style={{ padding: 16, gap: 12 }}><Copy weight="bold" style={{ fontSize: 18, lineHeight: 26 }}>{form.name}</Copy><Muted>{featured ? 'Featured' : 'Standard'} campaign · {form.city}, {form.country === 'AE' ? 'UAE' : form.country}</Muted><View style={s.row}><Muted>Due today</Muted><Copy weight="bold" style={{ fontSize: 22, color: colors.brand }}>{price === undefined ? '—' : money(price, featured ? featuredPlan.data?.currency : standardPlan.data?.currency, true)}</Copy></View><Copy weight="bold" style={{ fontSize: 12, color: colors.brand }}>Demo checkout · No money collected</Copy>{featured && <Detail title="Featured placement">{date(featureStart || form.startsAt)}–{date(featureEnd || form.closesAt)}</Detail>}</Card>
+        <Section title="Billing information"><Field compact label="Billing name *" value={billingName ?? profile.data?.fullName ?? ''} error={fieldErrors.billingName} onChangeText={v => { setBillingName(v); invalidatePublish(); setFieldErrors(errors => ({ ...errors, billingName: undefined })); }} /><Field compact placeholder="Enter billing email" label="Billing email *" keyboardType="email-address" value={billingEmail ?? profile.data?.email ?? ''} error={fieldErrors.billingEmail} onChangeText={v => { setBillingEmail(v); invalidatePublish(); setFieldErrors(errors => ({ ...errors, billingEmail: undefined })); }} /><Field compact placeholder="Enter billing address" label="Billing address *" value={billingAddress} error={fieldErrors.billingAddress} onChangeText={v => { setBillingAddress(v); invalidatePublish(); setFieldErrors(errors => ({ ...errors, billingAddress: undefined })); }} /></Section>
+        <Section title="Payment method"><Tabs value={method} onChange={v => { setMethod(v); invalidatePublish(); }} options={[{ value: 'DEMO', label: 'Demo payment' }, { value: 'CARD_DEMO', label: 'Card · demo' }]} />{method === 'DEMO' ? <Muted>Complete checkout without a charge. Your campaign will be published after this demo checkout.</Muted> : <><Muted>Use dummy card details only. No charge will be made.</Muted><Field compact placeholder="Name on card" label="Cardholder name *" value={card.holder} onChangeText={holder => setCard(c => ({ ...c, holder }))} /><Field compact label="Card number *" placeholder="4242 4242 4242 4242" keyboardType="number-pad" value={card.number} onChangeText={number => setCard(c => ({ ...c, number }))} /><View style={s.row}><View style={s.flex}><Field compact label="Expiry date *" placeholder="MM/YY" value={card.expiry} onChangeText={expiry => setCard(c => ({ ...c, expiry }))} /></View><View style={s.flex}><Field compact placeholder="123" label="CVV *" secureTextEntry keyboardType="number-pad" value={card.cvv} onChangeText={cvv => setCard(c => ({ ...c, cvv }))} /></View></View></>}</Section>
       </>}
     </>}
     <Success customer visible={savedDialog} title="Draft saved" message="Your campaign is saved. Continue whenever you are ready." action="Continue editing" onClose={() => setSavedDialog(false)} secondaryAction="Back to campaigns" onSecondary={() => { setSavedDialog(false); router.replace('/customer/campaigns'); }} />

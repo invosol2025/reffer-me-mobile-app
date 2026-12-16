@@ -33,6 +33,20 @@ const base = (process.env.MOBILE_TEST_URL || 'http://localhost:8081').replace(/\
    const menu=page.getByRole('menu',{name:'Account menu',exact:true});
    await page.getByRole('textbox',{name:'Mobile number',exact:true}).waitFor();
    assert.equal(await save.isDisabled(),true);
+   for (const width of [402,320]) {
+    await page.setViewportSize({width,height:874});
+    const scroll=page.getByTestId('workspace-content-scroll');
+    const footer=page.getByTestId('workspace-fixed-actions');
+    await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    const [viewportBounds,footerBounds]=await Promise.all([scroll.boundingBox(),footer.boundingBox()]);
+    assert(viewportBounds.y+viewportBounds.height<=footerBounds.y+1,'Scrollable content must stop above fixed actions');
+    const paint=await save.evaluate(el=>({opacity:getComputedStyle(el).opacity,background:getComputedStyle(el).backgroundColor}));
+    assert.equal(paint.opacity,'1','Disabled action must stay opaque');
+    assert.equal(paint.background,'rgb(229, 233, 224)','Disabled action must have a solid fill');
+    await page.screenshot({path:`/tmp/reffer-profile-footer-${role.toLowerCase()}-${width}.png`});
+   }
+   await page.setViewportSize({width:402,height:874});
+
    assert.equal(await page.getByRole('button',{name:'Sign out',exact:true}).count(),0);
    await trigger.click(); await menu.waitFor();
    assert.equal(await trigger.getAttribute('aria-expanded'),'true');
